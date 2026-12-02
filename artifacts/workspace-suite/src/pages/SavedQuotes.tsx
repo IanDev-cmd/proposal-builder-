@@ -379,7 +379,7 @@ export function SavedQuotes() {
                   className="w-full rounded-[12px] bg-white py-2.5 text-[12.5px] font-bold text-[#2F7CF6] shadow-sm"
                   data-testid={`saved-quote-new-version-${quote.id}`}
                 >
-                  Generate New Quote version
+                  Duplicate / Clone Quote to New Version
                 </button>
                 {disapproved ? (
                   <button

@@ -44,7 +44,11 @@ function buildIndex(bundle: CostMotherBundle): RateIndex {
   for (const item of bundle.items || []) {
     const map = new Map<string, number>();
     for (const [k, v] of Object.entries(item.rates || {})) {
-      if (Number.isFinite(v)) map.set(k, v);
+      if (!Number.isFinite(v)) continue;
+      const prev = map.get(k);
+      // A later duplicate column of 0 must not wipe the live non-zero price.
+      if (v === 0 && prev != null && prev > 0) continue;
+      map.set(k, v);
     }
     idx.set(normalizeLabel(item.label), map);
     // also store exact label for convenience
@@ -271,6 +275,30 @@ export function buildRateParts(opts: {
   // A saved 1–249 / 250–400 choice is not a Dixie column. Always read Standard.
   const group = vessel === 'Dixie Queen' ? inferredGroup : opts.groupBracket || inferredGroup;
   return { vessel, weeklyPeriod: weekly, dayPeriod: day, groupBracket: group };
+}
+
+/** Write weekly, day, and group when the lead or saved quote left them blank. */
+export function fillRatePeriods<T extends Record<string, unknown>>(data: T): T {
+  const vessel = Array.isArray(data.vesselType)
+    ? String(data.vesselType[0] || '')
+    : String(data.vesselType || '');
+  const parts = buildRateParts({
+    vesselUi: vessel,
+    weeklyPeriod: String(data.weeklyPeriod || ''),
+    dayPeriod: String(data.dayPeriod || ''),
+    groupBracket: String(data.groupBracket || ''),
+    eventDate: String(data.eventDate || ''),
+    dateFlexible: Boolean(data.dateFlexible),
+    embarkation: String(data.embarkation || ''),
+    departure: String(data.departure || ''),
+    guests: parseFloat(String(data.guestCount || '')) || 0,
+  });
+  return {
+    ...data,
+    weeklyPeriod: String(data.weeklyPeriod || '') || parts.weeklyPeriod,
+    dayPeriod: String(data.dayPeriod || '') || parts.dayPeriod,
+    groupBracket: String(data.groupBracket || '') || parts.groupBracket,
+  };
 }
 
 /** Minimum target margin from bundled matrix (event × month). */

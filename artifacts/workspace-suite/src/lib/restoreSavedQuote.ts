@@ -54,21 +54,36 @@ function vesselList(quote: SavedQuote, data: Record<string, unknown>): string[] 
     .filter(Boolean);
 }
 
-/**
- * Copy the chosen quote onto the next version and open it at Event Core.
- * The source card is not updated.
- */
-export async function startNextQuoteVersion(quote: SavedQuote, existing: SavedQuote[]): Promise<SavedQuote> {
+/** Copy of one quote for the next version. Vessel, lines, date, and timings stay with the copy. */
+export function nextVersionDraft(quote: SavedQuote, next: string): Record<string, unknown> {
   const current = quoteVersionOf(quote);
-  const next = nextFreeQuoteVersion(existing, quote.leadKey, current);
   const data: Record<string, unknown> = quote.data && typeof quote.data === 'object' ? { ...quote.data } : {};
   const vessels = vesselList(quote, data);
   data.vesselType = vessels;
   if (!data.eventType && quote.eventType) data.eventType = quote.eventType;
   if ((data.guestCount == null || data.guestCount === '') && quote.guestCount) data.guestCount = String(quote.guestCount);
   if (!data.eventDate && quote.eventDate) data.eventDate = quote.eventDate;
+  data.embarkation = data.embarkation ?? '';
+  data.departure = data.departure ?? '';
+  data.returnTime = data.returnTime ?? '';
+  data.disembarkation = data.disembarkation ?? '';
   data.quoteVersion = next;
   data.costApproved = false;
+  if (typeof data.keyItems === 'string') {
+    data.keyItems = retitleQuoteVersion(data.keyItems, current, next);
+  }
+  return data;
+}
+
+/**
+ * Copy the chosen quote onto the next version and open it at Event Core.
+ * The source card is not updated. The new version can then change vessel and save as itself.
+ */
+export async function startNextQuoteVersion(quote: SavedQuote, existing: SavedQuote[]): Promise<SavedQuote> {
+  const current = quoteVersionOf(quote);
+  const next = nextFreeQuoteVersion(existing, quote.leadKey, current);
+  const data = nextVersionDraft(quote, next);
+  const vessels = vesselList(quote, data);
   const id = savedQuoteId(quote.leadKey, next);
   const input = {
     id,

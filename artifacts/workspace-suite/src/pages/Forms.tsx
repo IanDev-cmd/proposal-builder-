@@ -46,6 +46,7 @@ import {
 import { QuoteCostLines } from '@/components/QuoteCostLines';
 import { CostSectionAccordion } from '@/components/CostSectionAccordion';
 import { downloadCostSheetCsv } from '@/lib/costSheet';
+import { buildRateParts, fillRatePeriods } from '@/lib/costMotherLookup';
 import {
   templatesForCategory,
   templateLabel,
@@ -339,21 +340,21 @@ export function Forms() {
   const [data, setData] = useState<FormData>(() => {
     if (freshStartRef.current) return { ...INIT };
     if (pendingQuote?.data) {
-      return {
+      return fillRatePeriods({
         ...INIT,
         ...(pendingQuote.data as FormData),
         ...(fromSavedGenerateRef.current ? { costApproved: true } : {}),
-      };
+      });
     }
     const d = leadInit.data as FormData;
     const draft = loadQuoteNotesDraft(leadNotesKey || 'unsaved');
-    return {
+    return fillRatePeriods({
       ...d,
       keyItems: d.keyItems || draft?.keyItems || '',
       progressNotes: d.progressNotes || draft?.progressNotes || '',
       proposalTimingsNotes: d.proposalTimingsNotes || buildItineraryProposalText(d),
       proposalTimingsAuto: d.proposalTimingsAuto !== false,
-    };
+    });
   });
   const [prefilledKeys, setPrefilledKeys] = useState<Set<string>>(
     () => new Set(leadInit.prefilledKeys),
@@ -504,11 +505,13 @@ export function Forms() {
     const hydrate = pendingId
       ? getSavedQuoteAsync(pendingId).then((row) => {
           if (cancelled || !row?.data || !Object.keys(row.data).length) return;
-          setData({
-            ...INIT,
-            ...(row.data as FormData),
-            ...(fromSavedGenerateRef.current ? { costApproved: true } : {}),
-          });
+          setData(
+            fillRatePeriods({
+              ...INIT,
+              ...(row.data as FormData),
+              ...(fromSavedGenerateRef.current ? { costApproved: true } : {}),
+            }),
+          );
         })
       : loadQuoteDraft<FormData>(openDraftKey || quoteDraftKey(leadNotesKey, version)).then(async (draft) => {
           const row =
@@ -519,12 +522,25 @@ export function Forms() {
           if (cancelled) return;
           if (draftData) {
             const leadForm = leadInit.data as FormData;
-            setData({
-              ...draftData,
-              initialEnquiry: draftData.initialEnquiry || String(leadForm.initialEnquiry || ''),
-              progressNotes: draftData.progressNotes || String(leadForm.progressNotes || ''),
-              keyItems: draftData.keyItems || String(leadForm.keyItems || ''),
-            });
+            setData(
+              fillRatePeriods({
+                ...leadForm,
+                ...draftData,
+                eventDate: draftData.eventDate || leadForm.eventDate,
+                departure: draftData.departure || leadForm.departure,
+                embarkation: draftData.embarkation || leadForm.embarkation,
+                vesselType:
+                  draftData.vesselType && draftData.vesselType.length
+                    ? draftData.vesselType
+                    : leadForm.vesselType,
+                weeklyPeriod: draftData.weeklyPeriod || leadForm.weeklyPeriod,
+                dayPeriod: draftData.dayPeriod || leadForm.dayPeriod,
+                groupBracket: draftData.groupBracket || leadForm.groupBracket,
+                initialEnquiry: draftData.initialEnquiry || String(leadForm.initialEnquiry || ''),
+                progressNotes: draftData.progressNotes || String(leadForm.progressNotes || ''),
+                keyItems: draftData.keyItems || String(leadForm.keyItems || ''),
+              }),
+            );
             if (
               !openAtEventCoreRef.current &&
               Number(row.step) >= 1 &&
@@ -1277,15 +1293,25 @@ export function Forms() {
                     onChange={(v) => {
                       clearPrefill('vesselType');
                       const tables = tablesForVessel(v[0] || '');
-                      setData((prev) => ({
-                        ...prev,
-                        vesselType: v,
-                        noOfTables: tables,
-                        weeklyPeriod: '',
-                        dayPeriod: '',
-                        groupBracket: '',
-                        costApproved: false,
-                      }));
+                      setData((prev) => {
+                        const parts = buildRateParts({
+                          vesselUi: v[0] || '',
+                          eventDate: prev.eventDate,
+                          dateFlexible: prev.dateFlexible,
+                          embarkation: prev.embarkation,
+                          departure: prev.departure,
+                          guests: parseFloat(prev.guestCount) || 0,
+                        });
+                        return {
+                          ...prev,
+                          vesselType: v,
+                          noOfTables: tables,
+                          weeklyPeriod: parts.weeklyPeriod,
+                          dayPeriod: parts.dayPeriod,
+                          groupBracket: parts.groupBracket,
+                          costApproved: false,
+                        };
+                      });
                     }}
                     onPreview={handlePreview}
                   />
@@ -1909,7 +1935,7 @@ export function Forms() {
                       </span>
                     </div>
                     <div className="flex items-center justify-between bg-[#FF5A45] px-5 py-4 text-[14px] font-black text-white">
-                      <span>Grand Total</span>
+                      <span>Grand total (inc. VAT)</span>
                       <span className="text-white">{formatGbpPounds(fin.grand)}</span>
                     </div>
                   </motion.div>
@@ -1998,13 +2024,13 @@ export function Forms() {
                       [`Margin (${(fin.margin * 100).toFixed(1)}%)`, fin.marginAmount],
                       ['Cost to client (exc VAT)', fin.costToClient],
                       ['VAT (20%)', fin.vat],
-                      ['Grand total', fin.grand],
+                      ['Grand total (inc. VAT)', fin.grand],
                     ] as [string, number][]
                   ).map(([label, val]) => (
                     <div
                       key={label}
                       className={`flex items-center justify-between border-b border-[#f0f0f0] px-5 py-3 text-[13px] last:border-b-0 ${
-                        label === 'Grand total'
+                        label.startsWith('Grand total')
                           ? 'bg-[#fafafa] font-bold text-slate-800'
                           : 'text-gray-600'
                       }`}
@@ -2638,7 +2664,7 @@ export function Forms() {
                     </div>
                   ))}
                   <div className="flex items-center justify-between bg-[#FF5A45] px-4 py-3 text-[13px] font-black text-white">
-                    <span>Grand total</span>
+                    <span>Grand total (inc. VAT)</span>
                     <span className="text-white">{formatGbpPounds(fin.grand)}</span>
                   </div>
                 </div>

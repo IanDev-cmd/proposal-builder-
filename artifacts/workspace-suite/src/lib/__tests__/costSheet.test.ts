@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costSheetCsv, displayGrandTotal, linesWithContingency } from '@/lib/costSheet';
+import { costSheetCsv, costSheetPlainText, displayGrandTotal, linesWithContingency } from '@/lib/costSheet';
 import { calcFinancials, money, type QuoteFormInput } from '@/lib/quoteFinance';
 
 function form(overrides: Partial<QuoteFormInput> = {}): QuoteFormInput {
@@ -34,7 +34,21 @@ describe('cost sheet contingency row', () => {
     const fin = calcFinancials(input);
     const csv = costSheetCsv(input, 'Christmas Event V1');
     expect(csv).toContain('Contingency (2.25%)');
-    expect(csv).toContain('Grand total (includes VAT)');
+    const before = csv.indexOf('Cost before VAT');
+    const vat = csv.indexOf('VAT (20%)');
+    const grand = csv.indexOf('Grand total (inc. VAT)');
+    const lines = csv.indexOf('Unit Management (Packing team)');
+    expect(before).toBeGreaterThan(-1);
+    expect(before).toBeLessThan(vat);
+    expect(vat).toBeLessThan(grand);
+    expect(grand).toBeLessThan(lines);
+    expect(csv).toContain(`,${Math.round(fin.costToClient)}`);
+    expect(csv).toContain(`,${Math.round(fin.vat)}`);
+    expect(csv).toContain(`,${Math.round(fin.grand)}`);
+    const text = costSheetPlainText(input, 'Christmas Event V1');
+    expect(text.indexOf('Cost before VAT')).toBeLessThan(text.indexOf('VAT (20%)'));
+    expect(text.indexOf('VAT (20%)')).toBeLessThan(text.indexOf('Grand total (inc. VAT)'));
+    expect(text.indexOf('Grand total (inc. VAT)')).toBeLessThan(text.indexOf('Cost lines'));
     expect(csv).toContain(fin.contingency.toFixed(2));
     const lineSum = linesWithContingency(fin).reduce((sum, line) => sum + (line.amount || 0), 0);
     expect(money(lineSum)).toBe(fin.baseCost);

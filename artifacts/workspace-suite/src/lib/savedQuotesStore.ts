@@ -112,18 +112,23 @@ function revisionOf(row?: { syncRevision?: number } | null): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function stampOf(row: { updatedAt?: string; syncUpdatedAt?: string; savedAt?: string }): string {
-  return row.updatedAt || row.syncUpdatedAt || row.savedAt || '';
+function updateStamp(row: { updatedAt?: string; syncUpdatedAt?: string }): string {
+  return row.updatedAt || row.syncUpdatedAt || '';
 }
 
 function mergeQuotePair(prev: SavedQuote, next: SavedQuote): SavedQuote {
   const prevHasData = Boolean(prev.data && Object.keys(prev.data).length);
   const nextHasData = Boolean(next.data && Object.keys(next.data).length);
-  const prevStamp = stampOf(prev);
-  const nextStamp = stampOf(next);
+  const prevUp = updateStamp(prev);
+  const nextUp = updateStamp(next);
   let base: SavedQuote;
-  if (prevStamp && nextStamp && prevStamp !== nextStamp) {
-    base = nextStamp > prevStamp ? next : prev;
+  // A local savedAt must not beat a server updatedAt. That was showing another package for the same id.
+  if (prevUp && nextUp && prevUp !== nextUp) {
+    base = nextUp > prevUp ? next : prev;
+  } else if (prevUp && !nextUp) {
+    base = prev;
+  } else if (nextUp && !prevUp) {
+    base = next;
   } else {
     const prevRev = revisionOf(prev);
     const nextRev = revisionOf(next);
@@ -450,6 +455,38 @@ export function savedQuoteIsCostView(search?: string): boolean {
   return new URLSearchParams(q).get('view') === 'cost';
 }
 
+/**
+ * The body to show for one saved id.
+ * The server body wins when it is newer, or when the local copy has no updatedAt.
+ * A newer unsynced edit (higher revision and a later sync time) is kept.
+ */
+export function openedQuoteBody<
+  T extends {
+    updatedAt?: string;
+    syncRevision?: number;
+    syncUpdatedAt?: string;
+  },
+>(local: T | null, remote: T): T {
+  if (!local) return remote;
+  const remoteAt = remote.updatedAt || '';
+  const localAt = local.updatedAt || '';
+  const localRev = revisionOf(local);
+  const remoteRev = revisionOf(remote);
+  const localDirty =
+    localRev != null &&
+    remoteRev != null &&
+    localRev > remoteRev &&
+    (local.syncUpdatedAt || '') > remoteAt;
+  if (!localDirty && (!localAt || !remoteAt || remoteAt >= localAt)) return remote;
+  return local;
+}
+
+function installQuote(quote: SavedQuote) {
+  const list = ensureMemory().filter((row) => row.id !== quote.id);
+  list.unshift(quote);
+  setMemory(list);
+}
+
 export async function getSavedQuoteAsync(id: string): Promise<SavedQuote | null> {
   if (!id || isSessionDeleted(id)) return null;
   let local = getSavedQuote(id);
@@ -467,23 +504,14 @@ export async function getSavedQuoteAsync(id: string): Promise<SavedQuote | null>
   try {
     const remote = await cloudGetQuote(id);
     if (remote?.id) {
-      const remoteAt = remote.updatedAt || '';
-      const localAt = local?.updatedAt || '';
-      const localRev = revisionOf(local);
-      const remoteRev = revisionOf(remote);
-      const localDirty =
-        localRev != null &&
-        remoteRev != null &&
-        localRev > remoteRev &&
-        (local?.syncUpdatedAt || '') > remoteAt;
-      if (!localDirty && (!localAt || !remoteAt || remoteAt >= localAt)) {
+      const chosen = openedQuoteBody(local, remote);
+      if (chosen === remote) {
         forgetDeletedQuoteIds([remote.id]);
-        setMemory(mergeQuotes(ensureMemory(), [remote]));
-        const stored = getSavedQuote(id) || remote;
-        void workspacePut(STORE, stored).catch(() => {
+        installQuote(remote);
+        void workspacePut(STORE, remote).catch(() => {
           /* the review page can still render from memory */
         });
-        return stored;
+        return remote;
       }
     }
   } catch {

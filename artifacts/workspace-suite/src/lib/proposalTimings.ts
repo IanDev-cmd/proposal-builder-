@@ -110,6 +110,26 @@ export function formatEventTimingsPayload(opts: TimingFields): string {
   return '';
 }
 
+/** Clocks written in the schedule text, so the header uses the same fields as the itinerary. */
+export function timingFieldsFromItinerary(text: string): TimingFields | null {
+  const parsed = parseItineraryProposalText(text);
+  if (!parsed) return null;
+  const find = (re: RegExp) => {
+    const line = parsed.items.find((item) => re.test(item));
+    const match = line?.match(/(\d{1,2}):(\d{2})/);
+    if (!match) return '';
+    return `${match[1].padStart(2, '0')}:${match[2]}`;
+  };
+  const fields: TimingFields = {
+    embarkation: find(/embark/i),
+    departure: find(/depart/i),
+    returnTime: find(/return/i),
+    disembarkation: find(/disembark/i),
+  };
+  if (!fields.embarkation && !fields.departure && !fields.returnTime && !fields.disembarkation) return null;
+  return fields;
+}
+
 export function parseItineraryProposalText(text: string): { heading: string; items: string[] } | null {
   const lines = text
     .split(/\n+/)
