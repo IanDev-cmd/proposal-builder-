@@ -620,19 +620,17 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
       : null,
   );
 
-  const rateParts = vesselType[0]
-    ? buildRateParts({
-        vesselUi: vesselType[0],
-        weeklyPeriod: sheetTargets?.weeklyPeriod || noteFinance.weeklyPeriod,
-        dayPeriod: sheetTargets?.dayPeriod || noteFinance.dayPeriod,
-        groupBracket: sheetTargets?.groupBracket || noteFinance.groupBracket,
-        eventDate: rateDate,
-        dateFlexible: flex && !rateDate,
-        embarkation,
-        departure: schedule.departure,
-        guests: guestsN,
-      })
-    : null;
+  const rateParts = buildRateParts({
+    vesselUi: vesselType[0] || '',
+    weeklyPeriod: sheetTargets?.weeklyPeriod || noteFinance.weeklyPeriod,
+    dayPeriod: sheetTargets?.dayPeriod || noteFinance.dayPeriod,
+    groupBracket: sheetTargets?.groupBracket || noteFinance.groupBracket,
+    eventDate: rateDate,
+    dateFlexible: flex && !rateDate,
+    embarkation,
+    departure: schedule.departure,
+    guests: guestsN,
+  });
 
   const weeklyPeriod = sheetTargets?.weeklyPeriod || rateParts?.weeklyPeriod || '';
   const dayPeriod = sheetTargets?.dayPeriod || rateParts?.dayPeriod || '';

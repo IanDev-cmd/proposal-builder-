@@ -79,6 +79,12 @@ const SLOT_META: {
   },
 ];
 
+function clockFromLine(line: string): string {
+  const match = line.match(/(\d{1,2}):(\d{2})/);
+  if (!match) return '';
+  return formatClockLabel(`${match[1].padStart(2, '0')}:${match[2]}`);
+}
+
 function linesFromNotes(notes: string, timings: TimingFields): string[] {
   const parsed = parseItineraryProposalText(notes) || buildItineraryProposalBlock(timings);
   return [parsed.heading, ...parsed.items].filter(Boolean);
@@ -130,7 +136,7 @@ export function ProposalTimingsCard({
     const used = new Set<string>();
     return lines.map((body, i) => {
       const slot = classifyLine(body, i, used);
-      const when = slot.when(timings);
+      const when = clockFromLine(body) || slot.when(timings);
       return {
         id: slot.id,
         title: slot.title,

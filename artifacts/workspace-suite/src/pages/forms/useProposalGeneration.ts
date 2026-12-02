@@ -210,7 +210,7 @@ export async function runProposalGeneration(ctx: ProposalGenerationContext): Pro
             eventDateDisplay: quoteLead.eventDateDisplay,
           }),
           eventDateFlexibleBool: data.dateFlexible,
-          requestedEventTimes: quoteLead.requestedEventTimes,
+          requestedEventTimes: formatEventTimingsPayload(data),
           groupSize: quoteLead.groupSize,
           groupSizeQuote: quoteLead.groupSizeQuote,
           progressNotes: data.progressNotes,
