@@ -38,7 +38,7 @@ import {
 } from '@/lib/costMotherLookup';
 import { formatProposalRef, formatEventDateForProposal } from '@/lib/goldScenarioCover';
 import type { PackageWordingColumns } from '@/lib/goldPackageWording';
-import { formatEventTimingsPayload, itineraryHours } from '@/lib/proposalTimings';
+import { formatEventTimingsPayload, itineraryHours, timingFieldsFromItinerary } from '@/lib/proposalTimings';
 import { isQuoteInstructionKeyItems } from '@/lib/quoteKeyItems';
 import { fullStaffName } from '@/lib/staffContacts';
 import { formatPhoneDisplay, staffPhoneSlots } from '@/lib/phoneFormat';
@@ -544,6 +544,15 @@ export function buildStargtmPayload(opts: {
         : form.guestCount || lead?.groupSize || '';
 
   const selectedLineLabels = (fin.lines || []).map((l) => l.label);
+  const fromSchedule = timingFieldsFromItinerary(
+    String((form as { proposalTimingsNotes?: string }).proposalTimingsNotes || ''),
+  );
+  const timings = {
+    embarkation: fromSchedule?.embarkation || form.embarkation,
+    departure: fromSchedule?.departure || form.departure,
+    returnTime: fromSchedule?.returnTime || form.returnTime,
+    disembarkation: fromSchedule?.disembarkation || form.disembarkation,
+  };
 
   return {
     event_type: form.eventType,
@@ -566,11 +575,11 @@ export function buildStargtmPayload(opts: {
       event_type: form.eventType,
       event_date: eventDate,
       date_flexible: Boolean(form.dateFlexible),
-                    event_timings: formatEventTimingsPayload(form),
-      departure: form.departure || undefined,
-      returnTime: form.returnTime || undefined,
-      disembarkation: form.disembarkation || undefined,
-      embarkation: form.embarkation || undefined,
+      event_timings: formatEventTimingsPayload(timings),
+      departure: timings.departure || undefined,
+      returnTime: timings.returnTime || undefined,
+      disembarkation: timings.disembarkation || undefined,
+      embarkation: timings.embarkation || undefined,
       guest_range: guestRange,
       guest_quote_n: String(guestsInt || lead?.groupSizeQuote || ''),
       prepared_by: preparedBy,
