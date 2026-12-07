@@ -3,7 +3,7 @@
  * sharing via Gmail, WhatsApp, Drive, or Dropbox.
  */
 import { SECTION_META } from '@/lib/quoteBuilderCatalog';
-import { linesWithContingency, savedQuoteFinancials, sectionTotalsWithContingency } from '@/lib/costSheet';
+import { costSummaryRows, linesWithContingency, savedQuoteFinancials, sectionTotalsWithContingency } from '@/lib/costSheet';
 import { displayQuoteKeyItems } from '@/lib/quoteKeyItems';
 import { formatGbp, formatGbpPounds } from '@/lib/utils';
 import { quoteReviewLabel, quoteReviewStatus } from '@/lib/quoteReview';
@@ -45,12 +45,12 @@ export function quotePageHtml(quote: SavedQuote, shareUrl = ''): string {
     : '<p>Cost lines were not saved with this quote.</p>';
 
   const totals = fin
-    ? `<dl class="totals">
-        <div><dt>Total to WEOTT</dt><dd>${escapeHtml(formatGbp(fin.baseCost))}</dd></div>
-        <div><dt>Cost to client (exc VAT)</dt><dd>${escapeHtml(formatGbpPounds(fin.costToClient))}</dd></div>
-        <div><dt>VAT</dt><dd>${escapeHtml(formatGbpPounds(fin.vat))}</dd></div>
-        <div><dt>Grand total</dt><dd>${escapeHtml(formatGbpPounds(fin.grand))}</dd></div>
-      </dl>`
+    ? `<dl class="totals">${costSummaryRows(fin)
+        .map((row) => {
+          const shown = /WEOTT/i.test(row.label) ? formatGbp(row.amount) : formatGbpPounds(row.amount);
+          return `<div><dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(shown)}</dd></div>`;
+        })
+        .join('')}</dl>`
     : '';
 
   return `<!DOCTYPE html>
@@ -96,7 +96,7 @@ export function quotePageHtml(quote: SavedQuote, shareUrl = ''): string {
     <div><dt>Event</dt><dd>${escapeHtml(quote.eventType || '—')}</dd></div>
     <div><dt>Guests</dt><dd>${escapeHtml(quote.guestCount || '—')}</dd></div>
     <div><dt>Event date</dt><dd>${escapeHtml(quote.eventDate || '—')}</dd></div>
-    <div><dt>Grand total</dt><dd>${escapeHtml(formatGbpPounds(fin ? fin.grand : quote.grandTotal))}</dd></div>
+    <div><dt>Grand total (inc. VAT)</dt><dd>${escapeHtml(formatGbpPounds(fin ? fin.grand : quote.grandTotal))}</dd></div>
   </dl>
   ${keyItems ? `<div class="keys"><p class="kicker">Key items</p><p>${escapeHtml(keyItems)}</p></div>` : ''}
   ${sections}

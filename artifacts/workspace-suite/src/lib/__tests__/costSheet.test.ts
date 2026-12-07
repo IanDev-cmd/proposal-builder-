@@ -54,6 +54,39 @@ describe('cost sheet contingency row', () => {
     expect(money(lineSum)).toBe(fin.baseCost);
   });
 
+  it('adds margin, discount, commission, and updated profit after the cost lines', () => {
+    const input = form({
+      repeatClient: true,
+      discountPercent: '5',
+      agentReferral: true,
+      commissionPercent: '10',
+    });
+    const fin = calcFinancials(input);
+    expect(fin.discountAmount).toBeGreaterThan(0);
+    expect(fin.commissionAmount).toBeGreaterThan(0);
+    const csv = costSheetCsv(input, 'Quote');
+    const lines = csv.indexOf('Unit Management (Packing team)');
+    const margin = csv.indexOf('Margin (');
+    const discount = csv.indexOf('Repeat Client Discount');
+    const commission = csv.indexOf('Agent Commission');
+    const profit = csv.indexOf('Updated Profit');
+    expect(lines).toBeLessThan(margin);
+    expect(margin).toBeLessThan(discount);
+    expect(discount).toBeLessThan(commission);
+    expect(commission).toBeLessThan(profit);
+    expect(csv).toContain('Total Cost to WEOTT');
+    expect(csv).toContain('Cost to Client (exc. VAT)');
+    expect(csv).toContain('Grand total (inc. VAT)');
+    const text = costSheetPlainText(input, 'Quote');
+    expect(text.indexOf('Cost lines')).toBeLessThan(text.indexOf('Repeat Client Discount'));
+    expect(text.indexOf('Repeat Client Discount')).toBeLessThan(text.indexOf('Agent Commission'));
+    expect(text.indexOf('Agent Commission')).toBeLessThan(text.indexOf('Updated Profit'));
+    const without = costSheetPlainText(form(), 'Quote');
+    expect(without).toContain('Updated Profit');
+    expect(without).not.toContain('Repeat Client Discount');
+    expect(without).not.toContain('Agent Commission');
+  });
+
   it('uses the recalculated grand total when cost lines were saved', () => {
     const input = form();
     const fin = calcFinancials(input);
