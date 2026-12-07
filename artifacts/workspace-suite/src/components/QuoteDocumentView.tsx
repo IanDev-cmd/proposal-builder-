@@ -1,5 +1,5 @@
 import { displayQuoteKeyItems } from '@/lib/quoteKeyItems';
-import { linesWithContingency, savedQuoteFinancials, sectionTotalsWithContingency } from '@/lib/costSheet';
+import { costSummaryRows, linesWithContingency, savedQuoteFinancials, sectionTotalsWithContingency } from '@/lib/costSheet';
 import { CostSectionAccordion } from '@/components/CostSectionAccordion';
 import { formatGbp, formatGbpPounds } from '@/lib/utils';
 import type { SavedQuote } from '@/lib/savedQuotesStore';
@@ -46,7 +46,7 @@ export function QuoteDocumentView({ quote }: { quote: SavedQuote }) {
           <dd className="font-semibold text-slate-800">{quote.eventDate || '—'}</dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Grand total</dt>
+          <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Grand total (inc. VAT)</dt>
           <dd className="font-bold text-[#00a85a]">{formatGbpPounds(fin ? fin.grand : quote.grandTotal)}</dd>
         </div>
       </dl>
@@ -64,22 +64,16 @@ export function QuoteDocumentView({ quote }: { quote: SavedQuote }) {
             defaultOpen={['vessel', 'catering', 'entertainment', 'beverages', 'staff', 'financial', 'contingency']}
           />
           <dl className="rounded-[12px] border border-slate-200 px-4 py-3 text-[13px]">
-            <div className="flex justify-between py-1">
-              <dt className="text-slate-500">Total to WEOTT</dt>
-              <dd className="font-semibold text-slate-800">{formatGbp(fin.baseCost)}</dd>
-            </div>
-            <div className="flex justify-between py-1">
-              <dt className="text-slate-500">Cost to client (exc VAT)</dt>
-              <dd className="font-semibold text-slate-800">{formatGbpPounds(fin.costToClient)}</dd>
-            </div>
-            <div className="flex justify-between py-1">
-              <dt className="text-slate-500">VAT</dt>
-              <dd className="font-semibold text-slate-800">{formatGbpPounds(fin.vat)}</dd>
-            </div>
-            <div className="flex justify-between py-1">
-              <dt className="font-bold text-slate-800">Grand total</dt>
-              <dd className="font-bold text-slate-800">{formatGbpPounds(fin.grand)}</dd>
-            </div>
+            {costSummaryRows(fin).map((row) => {
+              const last = row.label.startsWith('Grand total');
+              const shown = /WEOTT/i.test(row.label) ? formatGbp(row.amount) : formatGbpPounds(row.amount);
+              return (
+                <div key={row.label} className="flex justify-between py-1">
+                  <dt className={last ? 'font-bold text-slate-800' : 'text-slate-500'}>{row.label}</dt>
+                  <dd className={last ? 'font-bold text-slate-800' : 'font-semibold text-slate-800'}>{shown}</dd>
+                </div>
+              );
+            })}
           </dl>
         </>
       ) : (

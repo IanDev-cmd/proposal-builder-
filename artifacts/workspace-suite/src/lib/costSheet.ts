@@ -70,6 +70,38 @@ export function displayGrandTotal(quote: { data?: Record<string, unknown>; grand
   return savedQuoteFinancials(quote)?.grand ?? (Number(quote.grandTotal) || 0);
 }
 
+/** Same summary order as the Financials screen. Discount and commission appear only when applied. */
+export function costSummaryRows(fin: ReturnType<typeof calcFinancials>): { label: string; amount: number }[] {
+  const rows: { label: string; amount: number }[] = [
+    { label: 'Total Cost to WEOTT', amount: fin.baseCost },
+    { label: `Margin (${(fin.margin * 100).toFixed(1)}%)`, amount: fin.marginAmount },
+  ];
+  if (fin.discountAmount > 0) {
+    rows.push({
+      label: `Repeat Client Discount (${(fin.discountPercent * 100).toFixed(1)}%)`,
+      amount: -fin.discountAmount,
+    });
+  }
+  if (fin.commissionAmount > 0) {
+    rows.push({
+      label: `Agent Commission (${(fin.commissionPercent * 100).toFixed(1)}%)`,
+      amount: fin.commissionAmount,
+    });
+  }
+  rows.push(
+    { label: 'Updated Profit', amount: fin.updatedProfit },
+    { label: 'Cost to Client (exc. VAT)', amount: fin.costToClient },
+    { label: 'VAT (20%)', amount: fin.vat },
+    { label: 'Grand total (inc. VAT)', amount: fin.grand },
+  );
+  return rows;
+}
+
+function summaryCell(label: string, amount: number): string {
+  if (/WEOTT/i.test(label)) return amount.toFixed(2);
+  return String(Math.round(amount));
+}
+
 export function costSheetCsv(form: QuoteFormInput, title = 'Quote'): string {
   const fin = calcFinancials(form);
   const rows: (string | number)[][] = [
@@ -92,8 +124,9 @@ export function costSheetCsv(form: QuoteFormInput, title = 'Quote'): string {
     rows.push([sec?.title || line.section, line.label, line.amount.toFixed(2)]);
   }
   rows.push([]);
-  rows.push(['Total to WEOTT', '', fin.baseCost.toFixed(2)]);
-  rows.push([`Margin (${(fin.margin * 100).toFixed(1)}%)`, '', String(Math.round(fin.marginAmount))]);
+  for (const row of costSummaryRows(fin)) {
+    rows.push([row.label, '', summaryCell(row.label, row.amount)]);
+  }
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
 
@@ -111,7 +144,12 @@ export function costSheetPlainText(form: QuoteFormInput, title = 'Quote'): strin
     `Grand total (inc. VAT): £${Math.round(fin.grand).toLocaleString('en-GB')}`,
     'Cost lines',
     ...lines,
-    `Total to WEOTT: £${fin.baseCost.toFixed(2)}`,
+    ...costSummaryRows(fin).map((row) => {
+      const pounds = /WEOTT/i.test(row.label)
+        ? `£${row.amount.toFixed(2)}`
+        : `£${Math.round(row.amount).toLocaleString('en-GB')}`;
+      return `${row.label}: ${pounds}`;
+    }),
   ]
     .filter((s) => s !== '')
     .join('\n');
