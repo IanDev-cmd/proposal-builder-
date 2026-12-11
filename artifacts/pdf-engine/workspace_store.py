@@ -48,6 +48,12 @@ class QuoteConflictError(ValueError):
 
 def quote_summary(row: dict) -> dict:
     out = {key: row[key] for key in QUOTE_SUMMARY_KEYS if key in row and row[key] is not None}
+    data = row.get("data") if isinstance(row.get("data"), dict) else {}
+    high = data.get("guestCountHigh")
+    if high in (None, ""):
+        high = row.get("guestCountHigh")
+    if high not in (None, ""):
+        out["guestCountHigh"] = str(high)
     if row.get("syncRevision") is not None:
         out["syncRevision"] = row["syncRevision"]
     if row.get("syncUpdatedAt"):
@@ -172,7 +178,8 @@ def _require_store() -> None:
 _QUOTE_SUMMARY_SQL = """
 SELECT id, saved_at, reviewed_at, lead_key, lead_name, reference_number, title,
        vessel_type, event_type, guest_count, event_date, grand_total, step,
-       review_status, proposal_id, extra_json, updated_at
+       review_status, proposal_id, extra_json, updated_at,
+       data_json->>'guestCountHigh' AS guest_count_high
 FROM quotes
 WHERE deleted_at IS NULL
 ORDER BY saved_at DESC

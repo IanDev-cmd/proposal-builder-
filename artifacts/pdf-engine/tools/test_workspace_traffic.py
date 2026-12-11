@@ -120,6 +120,15 @@ class WorkspaceTrafficTest(unittest.TestCase):
         self.assertEqual(row["grandTotal"], 1200)
         self.assertNotIn("data", row)
         self.assertNotIn("lead", row)
+        ranged = self._fat_quote()
+        ranged["id"] = "quote-WE.19356-V1"
+        ranged["guestCount"] = "120"
+        ranged["data"] = {"guestCountHigh": "150"}
+        self.ws.put_quote(ranged)
+        summary = next(row for row in self.ws.list_quotes() if row["id"] == "quote-WE.19356-V1")
+        self.assertEqual(summary["guestCount"], "120")
+        self.assertEqual(summary["guestCountHigh"], "150")
+        self.assertNotIn("data", summary)
         self.assertNotIn("internalNote", row)
         encoded = json.dumps(row)
         self.assertLess(len(encoded), 800)
