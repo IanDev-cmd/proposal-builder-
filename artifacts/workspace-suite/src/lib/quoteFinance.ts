@@ -370,6 +370,14 @@ export function marginRateFor(data: QuoteFormInput): number {
   return NEW_CLIENT_MARGIN;
 }
 
+/**
+ * Repeat-client discount. One switch:
+ * 'profit' — percent of the WEOTT cost, taken off updated profit only. Client total and VAT stay put.
+ * 'client' — that same amount also reduces the client total, and VAT follows it.
+ * Leave this on 'profit' until West End confirms they want the client price reduced.
+ */
+export const DISCOUNT_RULE: 'profit' | 'client' = 'profit';
+
 export function calcFinancials(data: QuoteFormInput) {
   const breakdown = calcBaseCostBreakdown(data);
   // R184 Total Cost (to WEOTT) = Sections 1–13 + contingency. Manual totalCost overrides that total.
@@ -385,12 +393,15 @@ export function calcFinancials(data: QuoteFormInput) {
   const costToClientBeforeDiscount = pound(weottCost + marginAmount);
 
   // Client-discount toggle is the master switch — leftover % is ignored when off.
-  // X% of the WEOTT cost comes off profit only. The client total stays WEOTT + margin.
+  // The amount is always a percent of the WEOTT cost. DISCOUNT_RULE decides where it lands.
   const discountPct = data.repeatClient
     ? Math.min(100, Math.max(0, parseFloat(data.discountPercent || '') || 0)) / 100
     : 0;
   const discountAmount = pound(weottCost * discountPct);
-  const costToClient = costToClientBeforeDiscount;
+  const costToClient =
+    DISCOUNT_RULE === 'client'
+      ? pound(costToClientBeforeDiscount - discountAmount)
+      : costToClientBeforeDiscount;
 
   // Agent-referral toggle is the master switch. When on and the box is blank, default 10%.
   const explicitCommission = data.commissionPercent?.trim()
