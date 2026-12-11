@@ -439,6 +439,9 @@ def quote_payload_from_row(row: dict) -> dict:
     updated = _iso(row.get("updated_at"))
     if updated:
         payload["updatedAt"] = updated
+    high = row.get("guest_count_high")
+    if high not in (None, ""):
+        payload["guestCountHigh"] = str(high)
     return payload
 
 
