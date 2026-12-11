@@ -16,6 +16,34 @@ import { SheetsApiError } from '@/lib/errors';
 import { fetchWithTimeout } from '@/lib/http';
 
 const READ_ACTIONS = new Set(['LeadDataFetch', 'CostRatesFetch', 'health']);
+const MAX_RATE_LIMIT_RETRIES = 4;
+const inflightReads = new Map<string, Promise<unknown>>();
+
+/** Delay before retrying a 429. attempt is 0-based. jitter is 0..1. */
+export function appsScriptRetryDelayMs(attempt: number, jitter = 0.5): number {
+  const step = Math.min(MAX_RATE_LIMIT_RETRIES, Math.max(0, attempt));
+  const base = Math.min(8000, 500 * 2 ** step);
+  const spread = 0.5 + Math.min(1, Math.max(0, jitter)) * 0.5;
+  return Math.round(base * spread);
+}
+
+export function isAppsScriptRateLimit(status: number | undefined, body: string): boolean {
+  return status === 429 || /RESOURCE_EXHAUSTED|rate limit exceeded/i.test(body);
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true },
+    );
+  });
+}
 
 function assertConfigured(): void {
   if (!isAppsScriptConfigured()) {
@@ -78,7 +106,7 @@ async function postPlain(action: string, payload: Record<string, unknown>, opts?
   }
 }
 
-export async function callAppsScript<T = unknown>(
+async function callAppsScriptOnce<T = unknown>(
   action: string,
   payload: Record<string, unknown> = {},
   opts?: { timeoutMs?: number; signal?: AbortSignal },
@@ -133,4 +161,38 @@ export async function callAppsScript<T = unknown>(
     );
   }
   return parseAppsScriptJson<T>(action, res);
+}
+
+export async function callAppsScript<T = unknown>(
+  action: string,
+  payload: Record<string, unknown> = {},
+  opts?: { timeoutMs?: number; signal?: AbortSignal },
+): Promise<T> {
+  const readKey = READ_ACTIONS.has(action) ? `${action}:${JSON.stringify(payload)}` : '';
+  if (readKey) {
+    const pending = inflightReads.get(readKey);
+    if (pending) return pending as Promise<T>;
+  }
+  const run = (async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= MAX_RATE_LIMIT_RETRIES; attempt += 1) {
+      try {
+        return await callAppsScriptOnce<T>(action, payload, opts);
+      } catch (err) {
+        lastError = err;
+        const status = err instanceof SheetsApiError ? err.status : undefined;
+        const message = err instanceof Error ? err.message : String(err);
+        if (!isAppsScriptRateLimit(status, message) || attempt === MAX_RATE_LIMIT_RETRIES) throw err;
+        await sleep(appsScriptRetryDelayMs(attempt), opts?.signal);
+      }
+    }
+    throw lastError;
+  })();
+  if (readKey) {
+    inflightReads.set(readKey, run);
+    void run.finally(() => {
+      if (inflightReads.get(readKey) === run) inflightReads.delete(readKey);
+    });
+  }
+  return run;
 }
