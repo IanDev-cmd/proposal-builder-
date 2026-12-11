@@ -237,4 +237,23 @@ describe('lead periods', () => {
     expect((blank.data as { discountPercent?: string }).discountPercent).toBe('');
     expect(blank.prefilledKeys.has('discountPercent')).toBe(false);
   });
+
+  it('reads discount wording the sheet uses besides "5% discount"', () => {
+    for (const progressNotes of ['5% repeat discount', 'discount: 5', '5 percent discount']) {
+      const written = buildLeadPrefill(
+        {
+          name: 'Amy Jones',
+          referenceNumber: 'WE.90002',
+          eventType: 'Social Gathering',
+          fullEventDate: '2027-01-27',
+          repeatClient: 'Yes',
+          progressNotes,
+        } as QuoteLead,
+        { eventDate: '', vesselType: [], guestCount: '' },
+        [],
+        { skipGoldPlaybook: true },
+      );
+      expect((written.data as { discountPercent?: string }).discountPercent).toBe('5');
+    }
+  });
 });

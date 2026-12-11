@@ -25,7 +25,7 @@ export const PROGRESS_NOTE_FINANCE_RULES = {
   weottCost: ['WEOTT cost £X', 'total to WEOTT £X', 'R184 £X'],
   packageCost: ['£X ex vat', 'package £X', 'rough cost of £X ex vat'],
   marginPercent: ['25% margin', 'margin 20', 'SAME MARGIN AS V1'],
-  discountPercent: ['discount 10%', '10% discount'],
+  discountPercent: ['discount 10%', '10% discount', '5% repeat discount', 'discount: 5', '5 percent discount'],
   barTab: ['£1500 bar tab', '1500 bar tab', 'prepaid tab'],
   noCommission: ['NO COMMISSION', 'no commission'],
 } as const;
@@ -175,8 +175,9 @@ export function parseProgressNotesFinance(
   }
 
   const discM =
-    text.match(/\b(\d{1,2}(?:\.\d)?)\s*%\s*discount\b/i) ||
-    text.match(/\bdiscount\s*(\d{1,2}(?:\.\d)?)\s*%/i);
+    text.match(/\b(\d{1,2}(?:\.\d)?)\s*%\s*(?:repeat\s+)?discount\b/i) ||
+    text.match(/\b(\d{1,2}(?:\.\d)?)\s*percent\s+(?:repeat\s+)?discount\b/i) ||
+    text.match(/\bdiscount\s*[:=]?\s*(\d{1,2}(?:\.\d)?)\s*%?/i);
   if (discM) {
     out.discountPercent = parseFloat(discM[1]);
     matchedRules.push('discountPercent');
