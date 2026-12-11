@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planQuoteSync, serverNewerNotice } from '@/lib/workspaceTraffic';
+import { planQuoteSave, planQuoteSync, serverNewerNotice } from '@/lib/workspaceTraffic';
 
 const body = { guestCount: '180', selectedLineIds: ['staff_chef'] };
 
@@ -74,6 +74,44 @@ describe('planQuoteSync', () => {
         deletedThisSession: true,
       }),
     ).toBe('drop-remote');
+  });
+});
+
+describe('planQuoteSave', () => {
+  const draft = { guestCount: '70', lines: ['3CSD'] };
+
+  it('inserts a clone that the server has never seen', () => {
+    expect(planQuoteSave({ remote: null, draft })).toBe('insert');
+  });
+
+  it('saves when this browser already has the server time', () => {
+    expect(
+      planQuoteSave({
+        remote: { updatedAt: '2026-12-11T18:04:05.123Z', data: draft },
+        localUpdatedAt: '2026-12-11T18:04:05.123Z',
+        draft: { ...draft, guestCount: '80' },
+      }),
+    ).toBe('save');
+  });
+
+  it('adopts the server time when the document matches, then continues', () => {
+    expect(
+      planQuoteSave({
+        remote: { updatedAt: '2026-12-11T18:04:05.123Z', data: draft },
+        localUpdatedAt: '',
+        draft,
+      }),
+    ).toBe('adopt-and-save');
+  });
+
+  it('stops when a newer server row has different lines', () => {
+    expect(
+      planQuoteSave({
+        remote: { updatedAt: '2026-12-11T18:04:05.123Z', data: { ...draft, lines: ['ROSE'] } },
+        localUpdatedAt: '2026-12-11T18:00:00.000Z',
+        draft,
+      }),
+    ).toBe('conflict');
   });
 });
 

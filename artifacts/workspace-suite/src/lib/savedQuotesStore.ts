@@ -21,7 +21,9 @@ import {
   cloudClearQuotes,
   isQuoteDeletedConflict,
   isQuoteStaleConflict,
+  QuoteStaleConflict,
 } from '@/lib/workspaceCloud';
+import { planQuoteSave } from '@/lib/workspaceTraffic';
 import { dequeueSyncOutbox, enqueueSyncOutbox } from '@/lib/syncOutbox';
 import { noteCloudWriteSettled, noteSyncPendingCount, requestWorkspaceSync } from '@/lib/syncManager';
 import { deleteOpsQuoteSnapshots } from '@/lib/opsStore';
@@ -222,24 +224,93 @@ export async function setQuoteReviewStatus(
   });
 }
 
+function stampFromServer(next: SavedQuote, saved: SavedQuote | null): SavedQuote {
+  if (!saved) return next;
+  return {
+    ...next,
+    updatedAt: saved.updatedAt || next.updatedAt,
+    syncRevision: saved.syncRevision ?? next.syncRevision,
+    syncUpdatedAt: saved.syncUpdatedAt || next.syncUpdatedAt,
+  };
+}
+
+async function rememberStamped(next: SavedQuote): Promise<void> {
+  const list = ensureMemory().map((row) => (row.id === next.id ? next : row));
+  setMemory(list);
+  await workspacePut(STORE, next);
+}
+
+/** Fetch once when this browser has no server time, then keep or stop. */
+async function baselineForSave(
+  input: Omit<SavedQuote, 'savedAt'> & { savedAt?: string },
+): Promise<Omit<SavedQuote, 'savedAt'> & { savedAt?: string }> {
+  if (input.updatedAt) return input;
+  let remote: SavedQuote | null = null;
+  try {
+    remote = await cloudGetQuote(input.id);
+  } catch {
+    return input;
+  }
+  const plan = planQuoteSave({
+    remote,
+    localUpdatedAt: input.updatedAt,
+    draft: input.data,
+  });
+  if (plan === 'conflict' && remote?.id) {
+    forgetDeletedQuoteIds([remote.id]);
+    installQuote(remote);
+    await workspacePut(STORE, remote).catch(() => {});
+    throw new QuoteStaleConflict();
+  }
+  if (remote?.updatedAt && (plan === 'adopt-and-save' || plan === 'save')) {
+    return {
+      ...input,
+      updatedAt: remote.updatedAt,
+      syncRevision: remote.syncRevision ?? input.syncRevision,
+      syncUpdatedAt: remote.syncUpdatedAt || input.syncUpdatedAt,
+    };
+  }
+  return input;
+}
+
 export async function persistSavedQuote(
   input: Omit<SavedQuote, 'savedAt'> & { savedAt?: string },
+): Promise<SavedQuote> {
+  const prepared = await baselineForSave(input);
+  return writeSavedQuote(prepared, true);
+}
+
+async function writeSavedQuote(
+  input: Omit<SavedQuote, 'savedAt'> & { savedAt?: string },
+  allowStaleRetry: boolean,
 ): Promise<SavedQuote> {
   let next = upsertSavedQuote(input);
   await workspacePut(STORE, next);
   try {
     const saved = await cloudPutQuote(next, { restoreDeleted: true });
-    if (saved?.updatedAt) {
-      next = { ...next, updatedAt: saved.updatedAt };
-      const list = ensureMemory().map((row) => (row.id === next.id ? next : row));
-      setMemory(list);
-      await workspacePut(STORE, next);
-    }
+    next = stampFromServer(next, saved);
+    await rememberStamped(next);
     await dequeueSyncOutbox('quote', next.id);
     void noteCloudWriteSettled();
   } catch (err) {
     if (isQuoteStaleConflict(err)) {
       const remote = await cloudGetQuote(next.id);
+      const plan = planQuoteSave({
+        remote,
+        localUpdatedAt: next.updatedAt,
+        draft: next.data,
+      });
+      if (allowStaleRetry && plan === 'adopt-and-save' && remote?.updatedAt) {
+        return writeSavedQuote(
+          {
+            ...next,
+            updatedAt: remote.updatedAt,
+            syncRevision: remote.syncRevision ?? next.syncRevision,
+            syncUpdatedAt: remote.syncUpdatedAt || next.syncUpdatedAt,
+          },
+          false,
+        );
+      }
       if (remote?.id) {
         forgetDeletedQuoteIds([remote.id]);
         installQuote(remote);

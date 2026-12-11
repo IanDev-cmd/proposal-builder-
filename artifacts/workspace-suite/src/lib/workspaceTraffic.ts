@@ -97,6 +97,32 @@ export function planQuoteSync(args: {
   return 'keep';
 }
 
+export type QuoteSavePlan = 'insert' | 'save' | 'adopt-and-save' | 'conflict';
+
+/**
+ * What to do before PUT. A missing or older baseline fetches the server row.
+ * Unsaved form edits against a newer server row stop. The same document
+ * adopts the server time and continues.
+ */
+export function planQuoteSave(args: {
+  remote: { updatedAt?: string; data?: Record<string, unknown> | null } | null;
+  localUpdatedAt?: string;
+  draft: Record<string, unknown> | null;
+}): QuoteSavePlan {
+  if (!args.remote) return 'insert';
+  const remoteAt = Date.parse(args.remote.updatedAt || '');
+  const localAt = Date.parse(args.localUpdatedAt || '');
+  const behind =
+    !args.localUpdatedAt ||
+    (Number.isFinite(remoteAt) && (!Number.isFinite(localAt) || localAt < remoteAt));
+  if (!behind) return 'save';
+  const remoteData = args.remote.data && Object.keys(args.remote.data).length ? args.remote.data : null;
+  const draft = args.draft && Object.keys(args.draft).length ? args.draft : null;
+  if (remoteData && draft && stableStringify(remoteData) === stableStringify(draft)) return 'adopt-and-save';
+  if (!remoteData && !draft) return 'adopt-and-save';
+  return 'conflict';
+}
+
 /** Shown when a save is refused because the server row is newer than this screen. */
 export function serverNewerNotice(remote: { updatedAt?: string; leadName?: string } | null): {
   title: string;

@@ -331,9 +331,7 @@ def put_quote(payload: dict) -> dict:
     if meta and meta["deleted"] and not restore:
         raise QuoteDeletedError("quote was deleted")
     if meta and not meta["deleted"]:
-        client_at = pg._as_dt(payload.get("updatedAt"))
-        server_at = pg._as_dt(meta.get("updatedAt"))
-        if server_at and (client_at is None or client_at < server_at):
+        if pg.client_update_is_stale(payload.get("updatedAt"), meta.get("updatedAt")):
             raise QuoteConflictError("Quote changed on the server")
     if meta:
         if payload.get("syncRevision") is None and meta.get("syncRevision") is not None:
