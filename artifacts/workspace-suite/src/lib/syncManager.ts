@@ -268,7 +268,7 @@ function bindListeners() {
   });
 }
 
-/** After PIN login: attach wake-up listeners and keep a 30s pull/push loop. */
+/** After PIN login: attach wake-up listeners and keep a 3-minute pull/push loop. */
 export function startSyncManager(run: SyncRunner): void {
   runner = run;
   bindListeners();
