@@ -669,7 +669,12 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
     returnTime: schedule.returnTime,
     menuType,
     marginPercent,
-    discountPercent: '0',
+    discountPercent:
+      noteFinance.discountPercent != null && noteFinance.discountPercent > 0
+        ? String(noteFinance.discountPercent)
+        : sheetTargets?.discountPercent != null && sheetTargets.discountPercent > 0
+          ? String(sheetTargets.discountPercent)
+          : '',
     commissionPercent,
     selectedLineIds,
     bespokeLines,
@@ -713,7 +718,9 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
   }
   if (menuType.length) prefilledKeys.add('menuType');
   if (marginPercent) prefilledKeys.add('marginPercent');
-  prefilledKeys.add('discountPercent');
+  if (String((data as { discountPercent?: string }).discountPercent || '').trim()) {
+    prefilledKeys.add('discountPercent');
+  }
   if (commissionPercent !== '0' || agentReferral) prefilledKeys.add('commissionPercent');
   if (quoteVersion !== 'V1') prefilledKeys.add('quoteVersion');
   if (keyItems) prefilledKeys.add('keyItems');

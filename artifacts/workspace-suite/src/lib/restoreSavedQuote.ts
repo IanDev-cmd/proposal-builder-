@@ -11,6 +11,8 @@ import {
   emitRemountQuoteBuilder,
 } from '@/lib/quoteBuilderSession';
 import { consumePendingGenerate, getSavedQuote, persistSavedQuote, type SavedQuote } from '@/lib/savedQuotesStore';
+import { isQuoteStaleConflict } from '@/lib/workspaceCloud';
+import { serverNewerNotice } from '@/lib/workspaceTraffic';
 
 /** Quote Builder Event Core (wizard step 1). */
 export const EVENT_CORE_STEP = 1;
@@ -105,6 +107,17 @@ export async function startNextQuoteVersion(quote: SavedQuote, existing: SavedQu
   try {
     created = await persistSavedQuote(input);
   } catch (err) {
+    if (isQuoteStaleConflict(err)) {
+      const remote = getSavedQuote(id);
+      if (remote) {
+        await restoreSavedQuote(remote, EVENT_CORE_STEP);
+        const notice = serverNewerNotice(remote);
+        const conflict = new Error(notice.description) as Error & { serverNewer?: boolean; noticeTitle?: string };
+        conflict.serverNewer = true;
+        conflict.noticeTitle = notice.title;
+        throw conflict;
+      }
+    }
     const local = (err as { localSaved?: boolean }).localSaved ? getSavedQuote(id) : null;
     if (!local) throw err;
     created = local;

@@ -174,7 +174,9 @@ export function parseProgressNotesFinance(
     matchedRules.push('marginPercent');
   }
 
-  const discM = text.match(/\b(\d{1,2}(?:\.\d)?)\s*%\s*discount\b/i);
+  const discM =
+    text.match(/\b(\d{1,2}(?:\.\d)?)\s*%\s*discount\b/i) ||
+    text.match(/\bdiscount\s*(\d{1,2}(?:\.\d)?)\s*%/i);
   if (discM) {
     out.discountPercent = parseFloat(discM[1]);
     matchedRules.push('discountPercent');

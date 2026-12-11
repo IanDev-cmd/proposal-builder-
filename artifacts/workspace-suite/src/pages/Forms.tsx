@@ -19,6 +19,8 @@ import {
   persistSavedQuote,
   type SavedQuote,
 } from '@/lib/savedQuotesStore';
+import { isQuoteStaleConflict } from '@/lib/workspaceCloud';
+import { serverNewerNotice } from '@/lib/workspaceTraffic';
 import { QuoteShareButtons } from '@/components/QuoteShareButtons';
 import { openQuoteShareWeb, type ShareChannel } from '@/lib/quoteShare';
 import { NOTES_BLUE } from '@/components/LeadNotesTimeline';
@@ -1012,10 +1014,31 @@ export function Forms() {
       data: next,
       lead: quoteLead,
       proposalId: existing?.proposalId,
+      updatedAt: existing?.updatedAt,
       reviewStatus: approved ? 'approved' : existing?.reviewStatus === 'disapproved' ? 'disapproved' : 'pending',
       reviewedAt: new Date().toISOString(),
     });
     } catch (err) {
+      if (isQuoteStaleConflict(err)) {
+        const remote = (await getSavedQuoteAsync(quoteId)) || getSavedQuote(quoteId);
+        if (remote?.data && Object.keys(remote.data).length) {
+          setData(() =>
+            fillRatePeriods({
+              ...INIT,
+              ...(remote.data as FormData),
+              quoteVersion: version,
+            }),
+          );
+        }
+        const notice = serverNewerNotice(remote);
+        toastError({
+          key: 'quote-stale',
+          title: notice.title,
+          description: notice.description,
+          err,
+        });
+        return undefined;
+      }
       if ((err as { localSaved?: boolean }).localSaved) {
         const msg = String((err as Error)?.message || '');
         const authFail = /401|authentication|sign in|session expired/i.test(msg);
@@ -1053,7 +1076,8 @@ export function Forms() {
     }
     if (!data.costApproved) {
       set('costApproved', true);
-      void persistWizardQuote({ ...data, costApproved: true }).then(() => {
+      void persistWizardQuote({ ...data, costApproved: true }).then((saved) => {
+        if (!saved) return;
         setQuoteDetailsOpen(false);
         setErrorMessage('');
         goForward();
@@ -1069,6 +1093,7 @@ export function Forms() {
     setStep6Sharing(true);
     try {
       const saved = await persistWizardQuote(data);
+      if (!saved) return;
       const quote = saved || getSavedQuote(savedQuoteId(leadNotesKey, data.quoteVersion || 'V1'));
       if (!quote) {
         toastError({
@@ -1129,7 +1154,8 @@ export function Forms() {
 
   const handleSaveQuote = async () => {
     try {
-      await persistWizardQuote(data);
+      const saved = await persistWizardQuote(data);
+      if (!saved) return;
       await saveQuoteDraft({
         leadKey: quoteDraftKey(leadNotesKey, data.quoteVersion),
         step,

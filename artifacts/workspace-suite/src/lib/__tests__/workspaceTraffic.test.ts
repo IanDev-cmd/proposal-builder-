@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planQuoteSync } from '@/lib/workspaceTraffic';
+import { planQuoteSync, serverNewerNotice } from '@/lib/workspaceTraffic';
 
 const body = { guestCount: '180', selectedLineIds: ['staff_chef'] };
 
@@ -74,5 +74,17 @@ describe('planQuoteSync', () => {
         deletedThisSession: true,
       }),
     ).toBe('drop-remote');
+  });
+});
+
+describe('serverNewerNotice', () => {
+  it('names the lead and the later server time', () => {
+    const notice = serverNewerNotice({
+      updatedAt: '2026-12-10T15:04:00.000Z',
+      leadName: 'Ellis Burns',
+    });
+    expect(notice.title).toBe('The server copy is newer');
+    expect(notice.description).toContain('Ellis Burns');
+    expect(notice.description).toContain('UTC');
   });
 });

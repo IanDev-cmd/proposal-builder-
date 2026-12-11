@@ -56,6 +56,23 @@ class WorkspaceTrafficTest(unittest.TestCase):
             "internalNote": "not-a-list-field",
         }
 
+    def test_new_version_without_server_time_inserts(self) -> None:
+        fresh = self._fat_quote()
+        fresh["id"] = "quote-WE.19167-V2"
+        fresh.pop("updatedAt", None)
+        saved = self.ws.put_quote(fresh)
+        self.assertTrue(saved.get("updatedAt"))
+        self.assertEqual(self.ws.get_quote("quote-WE.19167-V2")["guestCount"], "40")
+
+    def test_existing_row_without_server_time_still_conflicts(self) -> None:
+        first = self.ws.put_quote(self._fat_quote())
+        again = self._fat_quote()
+        again.pop("updatedAt", None)
+        again["guestCount"] = "999"
+        with self.assertRaises(self.ws.QuoteConflictError):
+            self.ws.put_quote(again)
+        self.assertEqual(self.ws.get_quote(first["id"])["guestCount"], "40")
+
     def test_quote_list_is_a_summary(self) -> None:
         self.ws.put_quote(self._fat_quote())
         listed = self.ws.list_quotes()

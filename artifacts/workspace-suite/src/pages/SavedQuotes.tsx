@@ -18,7 +18,7 @@ import {
   type SavedQuote,
 } from '@/lib/savedQuotesStore';
 import { requestWorkspaceSync } from '@/lib/syncManager';
-import { displayGrandTotal } from '@/lib/costSheet';
+import { savedGuestLabel, storedGrandTotal } from '@/lib/costSheet';
 import { EVENT_CORE_STEP, restoreSavedQuote, startNextQuoteVersion } from '@/lib/restoreSavedQuote';
 import { markQuoteBuilderStartAt } from '@/lib/quoteLeadStore';
 import { emitFreshQuoteBuilder } from '@/lib/quoteBuilderSession';
@@ -52,7 +52,7 @@ function opsQuoteToCard(q: OpsQuote): TimelineCard {
     summary: [q.leadName, q.eventType, q.status, q.guestCount && `${q.guestCount} guests`]
       .filter(Boolean)
       .join(' · '),
-    body: `${q.eventType || 'Event'} · ${q.status || 'snapshot'} · grand total ${formatGbpPounds(displayGrandTotal(q))}.`,
+    body: `${q.eventType || 'Event'} · ${q.status || 'snapshot'} · grand total ${formatGbpPounds(storedGrandTotal(q))}.`,
     kind: 'pipeline',
     kinds,
     when: formatWhen(q.updatedAt),
@@ -69,10 +69,10 @@ function quoteToCard(q: SavedQuote): TimelineCard {
   return {
     id: q.id,
     title: q.title || q.eventType || 'Saved quote',
-    summary: [status, q.leadName, q.vesselType, q.eventType, q.guestCount && `${q.guestCount} guests`]
+    summary: [status, q.leadName, q.vesselType, q.eventType, savedGuestLabel(q) && `${savedGuestLabel(q)} guests`]
       .filter(Boolean)
       .join(' · '),
-    body: `${q.eventType || 'Event'} aboard ${q.vesselType || 'vessel TBC'} for ${q.guestCount || '—'} guests. Grand total ${formatGbpPounds(displayGrandTotal(q))}.`,
+    body: `${q.eventType || 'Event'} aboard ${q.vesselType || 'vessel TBC'} for ${savedGuestLabel(q) || '—'} guests. Grand total ${formatGbpPounds(storedGrandTotal(q))}.`,
     kind: 'pipeline',
     kinds,
     when: formatWhen(q.savedAt),
@@ -186,6 +186,17 @@ export function SavedQuotes() {
       await startNextQuoteVersion(quote, listSavedQuotes());
       navigate('/quote-builder');
     } catch (err) {
+      const newer = err as { serverNewer?: boolean; noticeTitle?: string };
+      if (newer.serverNewer) {
+        toastError({
+          key: 'quote-stale',
+          title: newer.noticeTitle || 'The server copy is newer',
+          description: err instanceof Error ? err.message : '',
+          err,
+        });
+        navigate('/quote-builder');
+        return;
+      }
       toastError({
         key: 'quote-new-version',
         title: 'Could not start the next quote version',

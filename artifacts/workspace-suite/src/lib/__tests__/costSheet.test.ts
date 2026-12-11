@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costSheetCsv, costSheetPlainText, displayGrandTotal, linesWithContingency } from '@/lib/costSheet';
+import { costSheetCsv, costSheetPlainText, displayGrandTotal, linesWithContingency, savedGuestLabel, storedGrandTotal } from '@/lib/costSheet';
 import { calcFinancials, money, type QuoteFormInput } from '@/lib/quoteFinance';
 
 function form(overrides: Partial<QuoteFormInput> = {}): QuoteFormInput {
@@ -92,5 +92,12 @@ describe('cost sheet contingency row', () => {
     const fin = calcFinancials(input);
     expect(displayGrandTotal({ grandTotal: 1, data: input as unknown as Record<string, unknown> })).toBe(fin.grand);
     expect(displayGrandTotal({ grandTotal: 11582 })).toBe(11582);
+  });
+
+  it('keeps the stored grand and shows an upper guest count', () => {
+    const input = form({ guestCount: '120', guestCountHigh: '150' });
+    expect(storedGrandTotal({ grandTotal: 11692, data: input as unknown as Record<string, unknown> })).toBe(11692);
+    expect(savedGuestLabel({ guestCount: '120', data: { guestCountHigh: '150' } })).toBe('120–150');
+    expect(savedGuestLabel({ guestCount: '70', data: {} })).toBe('70');
   });
 });

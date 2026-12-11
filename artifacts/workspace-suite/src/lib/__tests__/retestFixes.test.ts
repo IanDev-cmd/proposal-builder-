@@ -159,4 +159,38 @@ describe('lead periods', () => {
     expect(data.dayPeriod).toBe('Daytime');
     expect(data.groupBracket).toBe('Standard');
   });
+
+  it('copies a written discount percent and leaves the box blank when none is written', () => {
+    const written = buildLeadPrefill(
+      {
+        name: 'Amy Jones',
+        referenceNumber: 'WE.90002',
+        eventType: 'Social Gathering',
+        fullEventDate: '2027-01-27',
+        repeatClient: 'Yes',
+        progressNotes: 'Repeat client. 5% discount agreed.',
+      } as QuoteLead,
+      { eventDate: '', vesselType: [], guestCount: '' },
+      [],
+      { skipGoldPlaybook: true },
+    );
+    expect((written.data as { discountPercent?: string }).discountPercent).toBe('5');
+    expect(written.prefilledKeys.has('discountPercent')).toBe(true);
+
+    const blank = buildLeadPrefill(
+      {
+        name: 'No percent',
+        referenceNumber: 'WE.90003',
+        eventType: 'Social Gathering',
+        fullEventDate: '2027-01-27',
+        repeatClient: 'Yes',
+        progressNotes: 'Repeat client. No figure in this note.',
+      } as QuoteLead,
+      { eventDate: '', vesselType: [], guestCount: '' },
+      [],
+      { skipGoldPlaybook: true },
+    );
+    expect((blank.data as { discountPercent?: string }).discountPercent).toBe('');
+    expect(blank.prefilledKeys.has('discountPercent')).toBe(false);
+  });
 });
