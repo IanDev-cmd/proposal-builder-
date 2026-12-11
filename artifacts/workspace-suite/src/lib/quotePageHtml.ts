@@ -3,7 +3,7 @@
  * sharing via Gmail, WhatsApp, Drive, or Dropbox.
  */
 import { SECTION_META } from '@/lib/quoteBuilderCatalog';
-import { costSummaryRows, linesWithContingency, savedQuoteFinancials, sectionTotalsWithContingency } from '@/lib/costSheet';
+import { costSummaryRows, linesWithContingency, savedGuestLabel, savedQuoteFinancials, sectionTotalsWithContingency, storedGrandTotal } from '@/lib/costSheet';
 import { displayQuoteKeyItems } from '@/lib/quoteKeyItems';
 import { formatGbp, formatGbpPounds } from '@/lib/utils';
 import { quoteReviewLabel, quoteReviewStatus } from '@/lib/quoteReview';
@@ -46,6 +46,7 @@ export function quotePageHtml(quote: SavedQuote, shareUrl = ''): string {
 
   const totals = fin
     ? `<dl class="totals">${costSummaryRows(fin)
+        .map((row) => (row.label.startsWith('Grand total') ? { ...row, amount: storedGrandTotal(quote) } : row))
         .map((row) => {
           const shown = /WEOTT/i.test(row.label) ? formatGbp(row.amount) : formatGbpPounds(row.amount);
           return `<div><dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(shown)}</dd></div>`;
@@ -94,9 +95,9 @@ export function quotePageHtml(quote: SavedQuote, shareUrl = ''): string {
   <dl class="facts">
     <div><dt>Vessel</dt><dd>${escapeHtml(quote.vesselType || '—')}</dd></div>
     <div><dt>Event</dt><dd>${escapeHtml(quote.eventType || '—')}</dd></div>
-    <div><dt>Guests</dt><dd>${escapeHtml(quote.guestCount || '—')}</dd></div>
+    <div><dt>Guests</dt><dd>${escapeHtml(savedGuestLabel(quote) || '—')}</dd></div>
     <div><dt>Event date</dt><dd>${escapeHtml(quote.eventDate || '—')}</dd></div>
-    <div><dt>Grand total (inc. VAT)</dt><dd>${escapeHtml(formatGbpPounds(fin ? fin.grand : quote.grandTotal))}</dd></div>
+    <div><dt>Grand total (inc. VAT)</dt><dd>${escapeHtml(formatGbpPounds(storedGrandTotal(quote)))}</dd></div>
   </dl>
   ${keyItems ? `<div class="keys"><p class="kicker">Key items</p><p>${escapeHtml(keyItems)}</p></div>` : ''}
   ${sections}

@@ -242,7 +242,10 @@ export async function persistSavedQuote(
       const remote = await cloudGetQuote(next.id);
       if (remote?.id) {
         forgetDeletedQuoteIds([remote.id]);
-        await ingestRemoteQuotes([remote]);
+        installQuote(remote);
+        await workspacePut(STORE, remote).catch(() => {
+          /* the form can still render the server copy from memory */
+        });
       }
       throw err;
     }

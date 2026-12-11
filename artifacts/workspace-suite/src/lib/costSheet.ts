@@ -70,6 +70,22 @@ export function displayGrandTotal(quote: { data?: Record<string, unknown>; grand
   return savedQuoteFinancials(quote)?.grand ?? (Number(quote.grandTotal) || 0);
 }
 
+/** Grand total stored on the saved quote. The card and the opened quote use this, not a fresh calculation. */
+export function storedGrandTotal(quote: { grandTotal?: number | string }): number {
+  const stored = Number(quote.grandTotal);
+  return Number.isFinite(stored) ? stored : 0;
+}
+
+/** "120–150" when the saved form has an upper guest count above the lower number. */
+export function savedGuestLabel(quote: { guestCount?: string; data?: Record<string, unknown> }): string {
+  const low = String(quote.guestCount || '').trim();
+  const high = String(quote.data?.guestCountHigh ?? '').trim();
+  const lowN = parseFloat(low);
+  const highN = parseFloat(high);
+  if (low && high && Number.isFinite(lowN) && Number.isFinite(highN) && highN > lowN) return `${low}–${high}`;
+  return low;
+}
+
 /** Same summary order as the Financials screen. Discount and commission appear only when applied. */
 export function costSummaryRows(fin: ReturnType<typeof calcFinancials>): { label: string; amount: number }[] {
   const rows: { label: string; amount: number }[] = [

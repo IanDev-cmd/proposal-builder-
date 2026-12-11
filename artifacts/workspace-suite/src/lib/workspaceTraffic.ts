@@ -97,6 +97,23 @@ export function planQuoteSync(args: {
   return 'keep';
 }
 
+/** Shown when a save is refused because the server row is newer than this screen. */
+export function serverNewerNotice(remote: { updatedAt?: string; leadName?: string } | null): {
+  title: string;
+  description: string;
+} {
+  const parsed = Date.parse(remote?.updatedAt || '');
+  const when = Number.isFinite(parsed)
+    ? new Date(parsed).toLocaleString('en-GB', { timeZone: 'UTC', hour12: false })
+    : '';
+  const who = remote?.leadName ? ` for ${remote.leadName}` : '';
+  const whenBit = when ? ` at ${when} UTC` : '';
+  return {
+    title: 'The server copy is newer',
+    description: `The server copy${who} was saved${whenBit}, later than this screen. This screen now shows the server copy. Review it, then save again.`,
+  };
+}
+
 export function intervalSkippedWhileHidden(visibility: string): boolean {
   return visibility === 'hidden';
 }

@@ -1,5 +1,5 @@
 import { displayQuoteKeyItems } from '@/lib/quoteKeyItems';
-import { costSummaryRows, linesWithContingency, savedQuoteFinancials, sectionTotalsWithContingency } from '@/lib/costSheet';
+import { costSummaryRows, linesWithContingency, savedGuestLabel, savedQuoteFinancials, sectionTotalsWithContingency, storedGrandTotal } from '@/lib/costSheet';
 import { CostSectionAccordion } from '@/components/CostSectionAccordion';
 import { formatGbp, formatGbpPounds } from '@/lib/utils';
 import type { SavedQuote } from '@/lib/savedQuotesStore';
@@ -39,7 +39,7 @@ export function QuoteDocumentView({ quote }: { quote: SavedQuote }) {
         </div>
         <div>
           <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Guests</dt>
-          <dd className="font-semibold text-slate-800">{quote.guestCount || '—'}</dd>
+          <dd className="font-semibold text-slate-800">{savedGuestLabel(quote) || '—'}</dd>
         </div>
         <div>
           <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Event date</dt>
@@ -47,7 +47,7 @@ export function QuoteDocumentView({ quote }: { quote: SavedQuote }) {
         </div>
         <div>
           <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Grand total (inc. VAT)</dt>
-          <dd className="font-bold text-[#00a85a]">{formatGbpPounds(fin ? fin.grand : quote.grandTotal)}</dd>
+          <dd className="font-bold text-[#00a85a]">{formatGbpPounds(storedGrandTotal(quote))}</dd>
         </div>
       </dl>
       {keyItems ? (
@@ -65,6 +65,7 @@ export function QuoteDocumentView({ quote }: { quote: SavedQuote }) {
           />
           <dl className="rounded-[12px] border border-slate-200 px-4 py-3 text-[13px]">
             {costSummaryRows(fin).map((row) => {
+              if (row.label.startsWith('Grand total')) row = { ...row, amount: storedGrandTotal(quote) };
               const last = row.label.startsWith('Grand total');
               const shown = /WEOTT/i.test(row.label) ? formatGbp(row.amount) : formatGbpPounds(row.amount);
               return (
