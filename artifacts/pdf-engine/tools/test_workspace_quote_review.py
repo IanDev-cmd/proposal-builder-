@@ -34,7 +34,7 @@ class QuoteReviewStoreTest(unittest.TestCase):
         self.assertEqual(self.ws.get_quote("q1")["reviewStatus"], "pending")
 
     def test_approve_persists(self) -> None:
-        self.ws.put_quote({"id": "q1", "title": "Test", "grandTotal": 1})
+        first = self.ws.put_quote({"id": "q1", "title": "Test", "grandTotal": 1})
         saved = self.ws.put_quote(
             {
                 "id": "q1",
@@ -42,13 +42,14 @@ class QuoteReviewStoreTest(unittest.TestCase):
                 "grandTotal": 1,
                 "reviewStatus": "approved",
                 "reviewedAt": "2026-08-25T12:00:00Z",
+                "updatedAt": first["updatedAt"],
             }
         )
         self.assertEqual(saved["reviewStatus"], "approved")
         self.assertEqual(self.ws.get_quote("q1")["reviewStatus"], "approved")
 
     def test_re_save_without_status_keeps_approval(self) -> None:
-        self.ws.put_quote(
+        first = self.ws.put_quote(
             {
                 "id": "q1",
                 "title": "Test",
@@ -57,7 +58,9 @@ class QuoteReviewStoreTest(unittest.TestCase):
                 "reviewedAt": "2026-08-25T12:00:00Z",
             }
         )
-        saved = self.ws.put_quote({"id": "q1", "title": "Test updated", "grandTotal": 2})
+        saved = self.ws.put_quote(
+            {"id": "q1", "title": "Test updated", "grandTotal": 2, "updatedAt": first["updatedAt"]}
+        )
         self.assertEqual(saved["reviewStatus"], "disapproved")
         self.assertEqual(saved["title"], "Test updated")
 
