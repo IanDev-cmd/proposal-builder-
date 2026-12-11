@@ -312,6 +312,28 @@ def _as_dt(value: Any) -> datetime | None:
     return parsed
 
 
+def client_update_is_stale(client_at: Any, server_at: Any) -> bool:
+    """True when the client's baseline is older than the stored row.
+
+    updatedAt is published at millisecond precision. Postgres keeps microseconds,
+    so a client echoing the API timestamp is a fraction earlier than the row.
+    That echo is the same save, not a stale write. A missing baseline on an
+    existing row is still stale.
+    """
+    server = _as_dt(server_at)
+    if server is None:
+        return False
+    client = _as_dt(client_at)
+    if client is None:
+        return True
+
+    def millis(value: datetime) -> int:
+        utc = value.astimezone(timezone.utc)
+        return int(utc.timestamp() * 1000)
+
+    return millis(client) < millis(server)
+
+
 def _iso(value: Any) -> str | None:
     dt = _as_dt(value)
     if not dt:

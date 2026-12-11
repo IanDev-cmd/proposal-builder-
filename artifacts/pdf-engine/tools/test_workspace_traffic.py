@@ -64,6 +64,43 @@ class WorkspaceTrafficTest(unittest.TestCase):
         self.assertTrue(saved.get("updatedAt"))
         self.assertEqual(self.ws.get_quote("quote-WE.19167-V2")["guestCount"], "40")
 
+    def test_echoed_millisecond_timestamp_is_not_stale(self) -> None:
+        """Postgres keeps microseconds. The API returns milliseconds. Echoing that must save."""
+        from datetime import datetime, timezone
+
+        import workspace_pg as pg
+
+        saved = self.ws.put_quote(self._fat_quote())
+        server = datetime(2026, 12, 11, 18, 4, 5, 123456, tzinfo=timezone.utc)
+        self.ws._MEMORY_QUOTES[saved["id"]]["updatedAt"] = server
+        again = self._fat_quote()
+        again["updatedAt"] = pg._iso(server)
+        again["guestCount"] = "41"
+        self.ws.put_quote(again)
+        self.assertEqual(self.ws.get_quote(saved["id"])["guestCount"], "41")
+
+    def test_second_save_and_share_use_the_returned_time(self) -> None:
+        first = self.ws.put_quote(self._fat_quote())
+        shared = self._fat_quote()
+        shared["updatedAt"] = first["updatedAt"]
+        shared["reviewStatus"] = "approved"
+        shared = self.ws.put_quote(shared)
+        self.assertEqual(shared["reviewStatus"], "approved")
+        edited = self._fat_quote()
+        edited["updatedAt"] = shared["updatedAt"]
+        edited["guestCount"] = "42"
+        self.ws.put_quote(edited)
+        self.assertEqual(self.ws.get_quote(first["id"])["guestCount"], "42")
+
+    def test_older_login_cannot_overwrite_a_newer_save(self) -> None:
+        first = self.ws.put_quote(self._fat_quote())
+        other = self._fat_quote()
+        other["updatedAt"] = "2020-01-01T00:00:00.000Z"
+        other["guestCount"] = "1"
+        with self.assertRaises(self.ws.QuoteConflictError):
+            self.ws.put_quote(other)
+        self.assertEqual(self.ws.get_quote(first["id"])["guestCount"], "40")
+
     def test_existing_row_without_server_time_still_conflicts(self) -> None:
         first = self.ws.put_quote(self._fat_quote())
         again = self._fat_quote()
