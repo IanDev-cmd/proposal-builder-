@@ -61,6 +61,10 @@ export type SavedQuote = {
   syncRevision?: number;
   /** UTC timestamp of the local edit that produced syncRevision. */
   syncUpdatedAt?: string;
+  /** Line prices and totals frozen at save. Review links do not recalculate these. */
+  costSnapshot?: import('@/lib/costSheet').FrozenCostSnapshot | null;
+  /** Upper guest count for list rows that do not include the form body. */
+  guestCountHigh?: string;
 };
 
 const STORAGE_KEY = 'nexus_saved_quotes';
@@ -114,44 +118,44 @@ function revisionOf(row?: { syncRevision?: number } | null): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function updateStamp(row: { updatedAt?: string; syncUpdatedAt?: string }): string {
-  return row.updatedAt || row.syncUpdatedAt || '';
+function rowHasData(row: { data?: Record<string, unknown> | null }): boolean {
+  return Boolean(row.data && Object.keys(row.data).length);
 }
 
-function mergeQuotePair(prev: SavedQuote, next: SavedQuote): SavedQuote {
-  const prevHasData = Boolean(prev.data && Object.keys(prev.data).length);
-  const nextHasData = Boolean(next.data && Object.keys(next.data).length);
-  const prevUp = updateStamp(prev);
-  const nextUp = updateStamp(next);
-  let base: SavedQuote;
-  // A local savedAt must not beat a server updatedAt. That was showing another package for the same id.
-  if (prevUp && nextUp && prevUp !== nextUp) {
-    base = nextUp > prevUp ? next : prev;
-  } else if (prevUp && !nextUp) {
-    base = prev;
-  } else if (nextUp && !prevUp) {
-    base = next;
-  } else {
-    const prevRev = revisionOf(prev);
-    const nextRev = revisionOf(next);
-    if (prevRev != null && nextRev != null && prevRev !== nextRev) {
-      base = nextRev > prevRev ? next : prev;
-    } else {
-      base = (next.savedAt || '') > (prev.savedAt || '') ? next : prev;
-    }
-  }
+/** V2's title must not keep V1's package lines. */
+function dataMatchesRow(row: { title?: string }, data: Record<string, unknown>): boolean {
+  const version = String(data.quoteVersion || '').trim();
+  if (!version) return true;
+  const title = String(row.title || '');
+  if (!title || !/\bV\d+\b/i.test(title)) return true;
+  return title.toUpperCase().includes(version.toUpperCase());
+}
+
+export function mergeQuotePair(prev: SavedQuote, next: SavedQuote): SavedQuote {
+  const base = openedQuoteBody(prev, next);
   const other = base === next ? prev : next;
-  const data = base.data && Object.keys(base.data).length ? base.data : other.data;
+  const baseData = rowHasData(base) ? base.data : undefined;
+  const otherData = rowHasData(other) ? other.data : undefined;
+  let data = baseData || base.data;
+  const tookOtherData = Boolean(!baseData && otherData && dataMatchesRow(base, otherData));
+  if (tookOtherData) data = otherData;
   const review = pickReviewFields(prev, next);
+  const costSnapshot = base.costSnapshot?.lines?.length
+    ? base.costSnapshot
+    : tookOtherData
+      ? other.costSnapshot
+      : base.costSnapshot;
   return {
     ...base,
-    data: prevHasData || nextHasData ? data : base.data,
+    data,
+    costSnapshot,
+    guestCountHigh: base.guestCountHigh || other.guestCountHigh,
     reviewStatus: review.reviewStatus,
     reviewedAt: review.reviewedAt,
   };
 }
 
-function mergeQuotes(...groups: SavedQuote[][]): SavedQuote[] {
+export function mergeQuotes(...groups: SavedQuote[][]): SavedQuote[] {
   const map = new Map<string, SavedQuote>();
   for (const group of groups) {
     for (const q of group) {

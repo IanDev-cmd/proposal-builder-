@@ -58,8 +58,16 @@ function formHasCosts(form: QuoteFormInput): boolean {
   return (form.bespokeLines || []).some((line) => line.enabled && Number(line.amount));
 }
 
-/** Recalculated figures when the saved quote still has its cost lines. */
-export function savedQuoteFinancials(quote: { data?: Record<string, unknown> }) {
+export type FrozenCostSnapshot = ReturnType<typeof calcFinancials>;
+
+/** Prices at the moment of save. Later Mother-rate edits do not change this copy. */
+export function freezeCostSnapshot(fin: FrozenCostSnapshot): FrozenCostSnapshot {
+  return JSON.parse(JSON.stringify(fin)) as FrozenCostSnapshot;
+}
+
+/** Saved snapshot when the quote has one. Otherwise the lines are calculated again. */
+export function savedQuoteFinancials(quote: { data?: Record<string, unknown>; costSnapshot?: FrozenCostSnapshot | null }) {
+  if (quote.costSnapshot?.lines?.length) return quote.costSnapshot;
   const form = quoteFormFromSaved(quote.data);
   if (!form || !formHasCosts(form)) return null;
   return calcFinancials(form);
@@ -77,9 +85,13 @@ export function storedGrandTotal(quote: { grandTotal?: number | string }): numbe
 }
 
 /** "120–150" when the saved form has an upper guest count above the lower number. */
-export function savedGuestLabel(quote: { guestCount?: string; data?: Record<string, unknown> }): string {
+export function savedGuestLabel(quote: {
+  guestCount?: string;
+  guestCountHigh?: string;
+  data?: Record<string, unknown>;
+}): string {
   const low = String(quote.guestCount || '').trim();
-  const high = String(quote.data?.guestCountHigh ?? '').trim();
+  const high = String(quote.guestCountHigh ?? quote.data?.guestCountHigh ?? '').trim();
   const lowN = parseFloat(low);
   const highN = parseFloat(high);
   if (low && high && Number.isFinite(lowN) && Number.isFinite(highN) && highN > lowN) return `${low}–${high}`;

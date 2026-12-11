@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { lookupUnitRate, setLiveCostMotherRates } from '@/lib/costMotherLookup';
 import { buildLeadPrefill } from '@/lib/leadPrefill';
 import { nextVersionDraft } from '@/lib/restoreSavedQuote';
-import { openedQuoteBody, type SavedQuote } from '@/lib/savedQuotesStore';
+import { mergeQuotePair, mergeQuotes, openedQuoteBody, type SavedQuote } from '@/lib/savedQuotesStore';
 import type { QuoteLead } from '@/lib/quoteLeadStore';
 
 const dixieDay = {
@@ -95,6 +95,50 @@ describe('opening one saved id', () => {
       data: { clientName: 'Maulik Patel', vesselType: ['Elizabethan'] },
     };
     expect(openedQuoteBody(local, remote).data?.vesselType).toEqual(['Avontuur']);
+  });
+
+  it('does not keep V1 package lines under a newer V2 title', () => {
+    const local = {
+      id: 'quote-WE.19330-V2',
+      title: 'Katie Hamilton (V1)',
+      updatedAt: '2026-11-01T10:00:00.000Z',
+      syncRevision: 1,
+      data: { quoteVersion: 'V1', keyItems: 'ROSE' },
+    } as SavedQuote;
+    const remote = {
+      id: 'quote-WE.19330-V2',
+      title: 'Katie Hamilton (V2)',
+      updatedAt: '2026-11-02T10:00:00.000Z',
+      syncRevision: 2,
+      data: {},
+    } as SavedQuote;
+    const merged = mergeQuotePair(local, remote);
+    expect(merged.title).toBe('Katie Hamilton (V2)');
+    expect(merged.data?.keyItems).toBeUndefined();
+  });
+
+  it('keeps V1 and V2 when two logins saved different versions', () => {
+    const v1 = {
+      id: 'quote-WE.19325-V1',
+      title: 'Ellis Burns (V1)',
+      updatedAt: '2026-11-01T10:00:00.000Z',
+      data: { quoteVersion: 'V1', keyItems: 'ROSE' },
+    } as SavedQuote;
+    const v2 = {
+      id: 'quote-WE.19325-V2',
+      title: 'Ellis Burns (V2)',
+      updatedAt: '2026-11-02T10:00:00.000Z',
+      grandTotal: 11692,
+      data: { quoteVersion: 'V2', keyItems: '3CSD' },
+      costSnapshot: { lines: [{ id: 'cans', label: '3CSD', amount: 1 }], grand: 11692 },
+    } as SavedQuote;
+    const summary = { ...v2, data: {}, costSnapshot: undefined };
+    const merged = mergeQuotes([v1, v2], [v1, summary]);
+    const ids = merged.map((row) => row.id).sort();
+    expect(ids).toEqual(['quote-WE.19325-V1', 'quote-WE.19325-V2']);
+    expect(merged.find((row) => row.id === v1.id)?.data?.keyItems).toBe('ROSE');
+    expect(merged.find((row) => row.id === v2.id)?.data?.keyItems).toBe('3CSD');
+    expect(merged.find((row) => row.id === v2.id)?.costSnapshot?.grand).toBe(11692);
   });
 });
 
