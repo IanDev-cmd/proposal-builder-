@@ -47,7 +47,7 @@ import {
 } from '@/lib/quoteBuilderCatalog';
 import { QuoteCostLines } from '@/components/QuoteCostLines';
 import { CostSectionAccordion } from '@/components/CostSectionAccordion';
-import { downloadCostSheetCsv } from '@/lib/costSheet';
+import { downloadCostSheetCsv, freezeCostSnapshot } from '@/lib/costSheet';
 import { buildRateParts, fillRatePeriods } from '@/lib/costMotherLookup';
 import {
   templatesForCategory,
@@ -991,6 +991,14 @@ export function Forms() {
       quoteVersion: version,
     });
     const approved = Boolean(next.costApproved);
+    const priced = next === data ? fin : calcFinancials({
+      ...next,
+      marginOverride:
+        next.marginPercent.trim() !== '' && Number.isFinite(Number(next.marginPercent))
+          ? Number(next.marginPercent) / 100
+          : null,
+      totalCost: baseCostAuto ? '' : next.totalCost,
+    });
     try {
       return await persistSavedQuote({
       id: quoteId,
@@ -1002,14 +1010,8 @@ export function Forms() {
       eventType: next.eventType,
       guestCount: next.guestCount,
       eventDate: next.eventDate,
-      grandTotal: next === data ? fin.grand : calcFinancials({
-        ...next,
-        marginOverride:
-          next.marginPercent.trim() !== '' && Number.isFinite(Number(next.marginPercent))
-            ? Number(next.marginPercent) / 100
-            : null,
-        totalCost: baseCostAuto ? '' : next.totalCost,
-      }).grand,
+      grandTotal: priced.grand,
+      costSnapshot: freezeCostSnapshot(priced),
       step,
       data: next,
       lead: quoteLead,
@@ -1815,10 +1817,13 @@ export function Forms() {
                       step={0.5}
                       value={data.discountPercent}
                       onChange={(e) => set('discountPercent', e.target.value)}
-                      placeholder="0"
+                      placeholder={data.repeatClient ? 'Enter discount %' : '0'}
                       disabled={!data.repeatClient}
                       className={`${fieldCls('discountPercent')} ${!data.repeatClient ? 'opacity-50' : ''}`}
                     />
+                    {data.repeatClient && !String(data.discountPercent || '').trim() ? (
+                      <p className="mt-1 text-[11.5px] font-semibold text-[#E22A12]">Repeat client — enter discount %</p>
+                    ) : null}
                   </div>
                   <div>
                     <label className={fieldLabelCls}>Agent Referral Commission % (If applicable)</label>
@@ -2048,6 +2053,9 @@ export function Forms() {
                     [
                       ['Total to WEOTT', fin.baseCost],
                       [`Margin (${(fin.margin * 100).toFixed(1)}%)`, fin.marginAmount],
+                      ...(fin.discountAmount > 0
+                        ? ([[`Repeat Client Discount (${(fin.discountPercent * 100).toFixed(1)}%)`, -fin.discountAmount]] as [string, number][])
+                        : []),
                       ['Cost to client (exc VAT)', fin.costToClient],
                       ['VAT (20%)', fin.vat],
                       ['Grand total (inc. VAT)', fin.grand],

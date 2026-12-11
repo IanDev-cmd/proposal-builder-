@@ -159,7 +159,7 @@ export async function syncWorkspaceCloud(ctx?: SyncRunContext): Promise<void> {
         );
       }
     }
-    await Promise.all(fetches);
+    await Promise.allSettled(fetches);
     await ingestRemoteQuotes(remoteQuotes.filter((q) => !deleted.has(q.id)));
     const quoteUploads: Promise<void>[] = [];
     for (const quote of listSavedQuotes()) {
