@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costSheetCsv, costSheetPlainText, displayGrandTotal, linesWithContingency, savedGuestLabel, storedGrandTotal } from '@/lib/costSheet';
+import { costSheetCsv, costSheetPlainText, displayGrandTotal, freezeCostSnapshot, linesWithContingency, savedGuestLabel, savedQuoteFinancials, storedGrandTotal } from '@/lib/costSheet';
 import { calcFinancials, money, type QuoteFormInput } from '@/lib/quoteFinance';
 
 function form(overrides: Partial<QuoteFormInput> = {}): QuoteFormInput {
@@ -99,5 +99,28 @@ describe('cost sheet contingency row', () => {
     expect(storedGrandTotal({ grandTotal: 11692, data: input as unknown as Record<string, unknown> })).toBe(11692);
     expect(savedGuestLabel({ guestCount: '120', data: { guestCountHigh: '150' } })).toBe('120–150');
     expect(savedGuestLabel({ guestCount: '70', data: {} })).toBe('70');
+    expect(savedGuestLabel({ guestCount: '120', guestCountHigh: '150' })).toBe('120–150');
+    expect(savedGuestLabel({ guestCount: '70' })).toBe('70');
+  });
+
+  it('keeps a frozen snapshot when live rates would change the grand', () => {
+    const input = form({ guestCount: '70', vesselType: ['Avontuur'] });
+    const fin = calcFinancials(input);
+    const snapshot = freezeCostSnapshot(fin);
+    const dearer = form({
+      guestCount: '70',
+      vesselType: ['Avontuur'],
+      baseCostAuto: false,
+      totalCost: '20000',
+    });
+    const viewed = savedQuoteFinancials({
+      grandTotal: fin.grand,
+      costSnapshot: snapshot,
+      data: dearer as unknown as Record<string, unknown>,
+    });
+    expect(calcFinancials(dearer).grand).not.toBe(fin.grand);
+    expect(viewed?.grand).toBe(fin.grand);
+    expect(viewed?.lines).toEqual(snapshot.lines);
+    expect(storedGrandTotal({ grandTotal: 11692 })).toBe(11692);
   });
 });
