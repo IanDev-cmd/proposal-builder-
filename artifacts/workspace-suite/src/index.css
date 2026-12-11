@@ -492,7 +492,7 @@
   display: grid;
   place-items: center;
   padding: 24px 16px;
-  background: #ececec;
+  background: transparent;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 .team-login-card {
@@ -718,6 +718,43 @@
     box-shadow: 0 0 0 14px rgba(31, 157, 85, 0.28), 0 0 36px rgba(31, 157, 85, 0.55);
   }
 }
+/* Quote builder hero card — photo-3 field geometry */
+.qb-card .qb-section,
+.qb-card .qb-hide {
+  display: none !important;
+}
+.qb-card .grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.qb-card label {
+  margin-bottom: 6px !important;
+  color: #9ca3af !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+.qb-card input,
+.qb-card select,
+.qb-card textarea,
+.qb-card button.outline-none {
+  border-radius: 8px !important;
+  border-color: #e4e4e7 !important;
+  box-shadow: none !important;
+}
+.qb-card input:focus,
+.qb-card select:focus,
+.qb-card textarea:focus,
+.qb-card button.outline-none:focus {
+  border-color: #f5a524 !important;
+  box-shadow: 0 0 0 1px #f5a524 !important;
+  outline: none !important;
+}
+.qb-card .mb-7 {
+  margin-bottom: 14px;
+}
+.qb-card .mb-5 {
+  margin-bottom: 14px;
+}
+
 @media (max-width: 760px) {
   .team-login-card {
     grid-template-columns: 1fr;

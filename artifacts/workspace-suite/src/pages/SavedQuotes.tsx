@@ -254,7 +254,7 @@ export function SavedQuotes() {
         : 'No quotes waiting for review — finish a quote and tap Save Quote.';
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col bg-white" data-testid="saved-quotes-page">
+    <div className="m-3 flex h-[calc(100vh-4rem-1.5rem)] flex-col overflow-hidden rounded-[16px] bg-white shadow-xl" data-testid="saved-quotes-page">
       <div className="flex shrink-0 items-center gap-2 px-6 py-4">
         <Bookmark className="h-4 w-4" style={{ color: NOTES_BLUE }} strokeWidth={2} />
         <span className="min-w-0 flex-1 truncate text-[12px] font-bold uppercase tracking-[0.08em] text-slate-800">

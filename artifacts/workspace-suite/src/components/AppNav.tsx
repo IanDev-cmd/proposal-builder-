@@ -18,13 +18,13 @@ export function AppNav() {
   if (isSavedQuoteReviewPath(location)) return null;
 
   return (
-    <header className="sticky top-0 z-50 border-b border-black/8 bg-white">
+    <header className="sticky top-0 z-50 border-b border-white/15 bg-transparent" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.45)' }}>
       <div className="relative flex h-16 items-center px-6">
         <div className="flex items-center gap-2 shrink-0">
           <span className="flex h-8 w-8 items-center justify-center bg-[#FF5A45] text-sm font-bold text-white">
             N
           </span>
-          <span className="text-[15px] font-semibold text-gray-900">Nexus</span>
+          <span className="text-[15px] font-semibold text-white">Nexus</span>
         </div>
 
         <nav className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
@@ -45,7 +45,7 @@ export function AppNav() {
                 className={`flex items-center gap-2 whitespace-nowrap px-4 py-2 text-[13px] font-medium transition-colors ${
                   isActive
                     ? 'bg-[#FF5A45] text-white'
-                    : 'text-black/50 hover:text-black hover:bg-black/4'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -65,7 +65,7 @@ export function AppNav() {
             className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
               location === '/settings' || location.startsWith('/settings/')
                 ? 'bg-[#FF5A45] text-white'
-                : 'text-black/40 hover:bg-black/5 hover:text-black'
+                : 'text-white/80 hover:bg-white/10 hover:text-white'
             }`}
           >
             <Settings className="h-4 w-4" />

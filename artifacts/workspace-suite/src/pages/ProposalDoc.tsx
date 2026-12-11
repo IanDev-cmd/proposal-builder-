@@ -357,7 +357,7 @@ export function ProposalDoc() {
   ];
 
   return (
-    <div className="flex bg-white" style={{ minHeight: 'calc(100vh - 4rem)' }}>
+    <div className="m-3 flex overflow-hidden rounded-[16px] bg-white shadow-xl" style={{ minHeight: 'calc(100vh - 4rem - 1.5rem)' }}>
       <div className="flex flex-1 flex-col overflow-hidden">
         <div className="flex items-center justify-between border-b border-black/8 px-8 py-3.5">
           <div>

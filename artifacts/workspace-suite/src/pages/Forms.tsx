@@ -1,13 +1,12 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, ArrowRight, Check, HelpCircle, AlertTriangle, X, UserRound, Layers, Eye, Download, Share2 } from 'lucide-react';
+import { ChevronDown, ArrowRight, Check, HelpCircle, AlertTriangle, X, Layers, Eye, Download, Share2 } from 'lucide-react';
 import { VESSEL_TYPES, EVENT_TYPES, MENU_GROUPS, getStoredPreview } from '@/lib/formOptions';
 import { ItineraryWatch } from '@/components/ItineraryWatch';
-import { LeadReferenceCard } from '@/components/LeadReferenceCard';
-import { ProposalTimingsCard } from '@/components/ProposalTimingsCard';
+import { HOME_PATH, isHomeDashboardPath } from '@/lib/homeLanding';
 import { getQuoteLead, setQuoteLead, consumeQuoteBuilderStartStep, type QuoteLead } from '@/lib/quoteLeadStore';
-import { loadQuoteNotesDraft, saveQuoteNotesDraft } from '@/lib/leadNotes';
+import { loadQuoteNotesDraft, saveQuoteNotesDraft, splitProgressNoteEntries } from '@/lib/leadNotes';
 import { consumeOpenQuoteDraftKey, loadQuoteDraft, quoteDraftKey, saveQuoteDraft } from '@/lib/quoteDraftStore';
 import { consumeFreshQuoteBuilder } from '@/lib/quoteBuilderSession';
 import {
@@ -23,7 +22,6 @@ import { isQuoteStaleConflict } from '@/lib/workspaceCloud';
 import { serverNewerNotice } from '@/lib/workspaceTraffic';
 import { QuoteShareButtons } from '@/components/QuoteShareButtons';
 import { openQuoteShareWeb, type ShareChannel } from '@/lib/quoteShare';
-import { NOTES_BLUE } from '@/components/LeadNotesTimeline';
 import { proposalFileStem } from '@/lib/proposalFilename';
 import {
   calcBaseCostBreakdown,
@@ -192,6 +190,20 @@ const EMPTY_BESPOKE: BespokeLine[] = [1, 2, 3, 4].map((n) => ({
  * "Repeat Client 1, 2" or "Build your event form 1-3" — the trailing
  * numbers are spreadsheet artifacts, not part of the tag.
  */
+function cardPageCount(step: number): number {
+  if (step === 1) return 4;
+  if (step === 3) return 2;
+  return 1;
+}
+
+const HERO_LINKS = [
+  { href: HOME_PATH, label: 'Home' },
+  { href: '/leads', label: 'Leads' },
+  { href: '/quote-builder', label: 'Quote Builder' },
+  { href: '/saved-quotes', label: 'Saved Quotes' },
+  { href: '/proposal-doc', label: 'Proposal Doc' },
+] as const;
+
 function todayIso() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -309,7 +321,7 @@ const STAGE_PERCENT: Record<GenerationStage, number> = {
 };
 
 export function Forms() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const freshStartRef = useRef(consumeFreshQuoteBuilder());
   const pendingQuote = (() => {
     if (freshStartRef.current) return null;
@@ -444,22 +456,25 @@ export function Forms() {
   const [step6ShareQuote, setStep6ShareQuote] = useState<SavedQuote | null>(null);
   const [step6ShareCopied, setStep6ShareCopied] = useState(false);
   const [step6Sharing, setStep6Sharing] = useState(false);
-  const [isNotesOpen, setIsNotesOpen] = useState(true);
   const [draftReady, setDraftReady] = useState(false);
-  const mainRef = useRef<HTMLElement>(null);
+  const [cardPage, setCardPage] = useState(0);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const skipCardReset = useRef(false);
 
   useEffect(() => {
     setVersionField(data.quoteVersion || 'V1');
   }, [data.quoteVersion]);
 
   useEffect(() => {
+    if (skipCardReset.current) skipCardReset.current = false;
+    else setCardPage(0);
     mainRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [step]);
 
   useEffect(() => {
-    if (step === 3) setIsNotesOpen(true);
-  }, [step]);
+    mainRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [cardPage]);
 
   useEffect(() => {
     if (stage === 'idle') {
@@ -1197,92 +1212,161 @@ export function Forms() {
     exit: { opacity: 0, x: -24 },
   };
 
+  const enquiryText = data.initialEnquiry.trim();
+  const progressLines = splitProgressNoteEntries(data.progressNotes);
+  const latestProgress = progressLines.length ? progressLines[progressLines.length - 1] : '';
+  const updatedEnquiry =
+    data.keyItems.trim() && data.keyItems.trim() !== enquiryText ? data.keyItems.trim() : '';
+  const noteHeadline = enquiryText || 'No initial enquiry';
+  const noteSubtitle = latestProgress || updatedEnquiry || (enquiryText ? '' : 'on the lead sheet.');
+  const noteCaption = quoteLead?.name?.trim() || 'Lead notes';
+  const noteCaptionSub = quoteLead?.company?.trim() || quoteLead?.referenceNumber?.trim() || 'Enquiry';
+  const noteIsShort = noteHeadline.length <= 32;
+  const pages = cardPageCount(step);
+  const canRetreat = cardPage > 0 || step > 1;
+  const cardActionLabel =
+    step === LAST_CONTENT_STEP && cardPage >= pages - 1
+      ? 'Save quote'
+      : step === 6 && cardPage >= pages - 1
+        ? 'Approve and continue'
+        : 'Next';
+  const avatarLabel = (quoteLead?.initials || quoteLead?.name || 'N').trim().slice(0, 2);
+
+  const advanceCard = () => {
+    setErrorMessage('');
+    if (cardPage < pages - 1) {
+      setCardPage((p) => p + 1);
+      return;
+    }
+    if (step === 6) {
+      approveAndContinueFromStep6();
+      return;
+    }
+    if (step < LAST_CONTENT_STEP) {
+      goForward();
+      return;
+    }
+    void handleSaveQuote();
+  };
+
+  const retreatCard = () => {
+    if (cardPage > 0) {
+      setCardPage((p) => p - 1);
+      return;
+    }
+    if (step > 1) {
+      skipCardReset.current = true;
+      setCardPage(cardPageCount(step - 1) - 1);
+      goBack();
+    }
+  };
+
   return (
-    <div className="flex bg-white" style={{ minHeight: 'calc(100vh - 4rem)' }}>
-      {/* ── Left: mint sidebar — logo, heading, numbered steps (DNB layout) ── */}
-      <aside className="sticky top-16 flex h-[calc(100vh-4rem)] w-[300px] shrink-0 flex-col bg-[#FFF1F0] px-9 py-10">
-        <div className="mb-10 flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#FF5A45] text-[13px] font-bold text-white">
-            N
-          </span>
-          <span className="text-[15px] font-bold tracking-tight text-[#101a15]">Nexus</span>
-        </div>
+    <div className="fixed inset-0 z-10 overflow-hidden bg-black">
+      <img
+        src="/landscape-bg.jpg"
+        alt=""
+        className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+        style={{ objectFit: 'fill' }}
+      />
 
-        <h1 className="mb-4 text-[24px] font-bold tracking-tight text-[#101a15]">Quote Builder</h1>
-
-        {/* Lead tag — shows who this quote is being built for, when the
-            wizard was opened via a lead's "Build a Quote" button. */}
-        {quoteLead && (
-          <div className="mb-6 flex items-center gap-2.5 rounded-[10px] border border-[#FF5A45]/25 bg-white px-3 py-2.5 shadow-sm">
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-              style={{ backgroundColor: quoteLead.color || '#FF5A45' }}
-            >
-              {quoteLead.initials || <UserRound className="h-3.5 w-3.5" />}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#FF5A45]">
-                Quote for
-              </p>
-              <p className="truncate text-[12.5px] font-semibold text-[#101a15]" title={quoteLead.name}>
-                {quoteLead.name}
-              </p>
-              <p className="truncate text-[10.5px] text-[#8fa89a]" title={quoteLead.company}>
-                {quoteLead.company}
-              </p>
-              {(quoteLead.preparedBy || quoteLead.eventDateDisplay) && (
-                <p className="truncate text-[10px] text-[#8fa89a]">
-                  {[quoteLead.preparedBy && `REP ${quoteLead.preparedBy}`, quoteLead.eventDateDisplay]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-
-        <nav className="flex flex-col gap-1">
-          {STEPS.map(({ n, label }) => {
-            const active = step === n;
-            const done = step > n;
+      <header
+        className="absolute inset-x-0 top-0 z-20 flex items-center px-[4.5vw] pt-7"
+        style={{ textShadow: '0 1px 10px rgba(0,0,0,0.45)' }}
+      >
+        <Link href={HOME_PATH} className="text-[22px] font-semibold tracking-tight text-white">
+          nexus<span className="text-[#f5a524]">.</span>
+        </Link>
+        <nav className="ml-auto flex items-center gap-7">
+          {HERO_LINKS.map(({ href, label }) => {
+            const active =
+              href === HOME_PATH
+                ? isHomeDashboardPath(location)
+                : href === '/saved-quotes'
+                  ? location.startsWith('/saved-quotes')
+                  : location === href;
             return (
-              <button
-                key={n}
-                onClick={() => goTo(n)}
-                data-testid={`step-tab-${n}`}
-                className="flex items-center gap-3 rounded-[10px] px-2 py-2.5 text-left transition-colors hover:bg-white/60"
+              <Link
+                key={href}
+                href={href}
+                className={`text-[15px] text-white transition-opacity ${
+                  active ? 'font-semibold opacity-100' : 'font-medium opacity-80 hover:opacity-100'
+                }`}
               >
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-colors ${
-                    active
-                      ? 'bg-[#FF5A45] text-white'
-                      : done
-                      ? 'bg-[#FF5A45] text-white'
-                      : 'border-2 border-[#c3d9cb] text-[#8fa89a]'
-                  }`}
-                >
-                  {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : n}
-                </span>
-                <span
-                  className={`text-[14px] transition-colors ${
-                    active ? 'font-bold text-[#101a15]' : done ? 'font-medium text-[#E22A12]' : 'text-[#8fa89a]'
-                  }`}
-                >
-                  {label}
-                </span>
-              </button>
+                {label}
+              </Link>
             );
           })}
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            className="ml-2 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-white/25 text-[12px] font-semibold text-white ring-2 ring-white/70"
+          >
+            {avatarLabel}
+          </Link>
         </nav>
+      </header>
 
-        <div className="mt-auto text-[11px] leading-relaxed text-[#8fa89a]">
-          Step {step} of {STEPS.length} · Your details save automatically
-        </div>
-      </aside>
+      <div className="absolute left-[6vw] top-[30%] z-10 max-w-[min(480px,calc(100vw-480px))] text-white">
+        <h1
+          className={`font-bold text-white ${
+            noteIsShort
+              ? 'text-[64px] leading-[1.02] tracking-[-0.03em]'
+              : 'text-[34px] leading-[1.12] tracking-[-0.02em]'
+          }`}
+          style={{
+            display: '-webkit-box',
+            WebkitLineClamp: noteIsShort ? 3 : 4,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+            textShadow: '0 2px 18px rgba(0,0,0,0.35)',
+          }}
+        >
+          {noteHeadline}
+        </h1>
+        {noteSubtitle ? (
+          <p
+            className="mt-5 max-w-[380px] text-[18px] leading-snug text-white/90"
+            style={{
+              display: '-webkit-box',
+              WebkitLineClamp: 3,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              textShadow: '0 1px 10px rgba(0,0,0,0.35)',
+            }}
+          >
+            {noteSubtitle}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          onClick={advanceCard}
+          className="mt-7 rounded-[8px] bg-[#f5a524] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#e09512]"
+        >
+          {cardActionLabel === 'Save quote' ? 'Save quote' : 'Continue'}
+        </button>
+      </div>
 
-      {/* ── Center: form content ── */}
-      <main ref={mainRef} data-page-scroll className="min-w-0 flex-1 overflow-y-auto bg-white">
-        <div className="mx-auto max-w-[640px] px-12 py-14">
+      <p
+        className="absolute bottom-9 left-[6vw] z-10 max-w-[180px] text-[13px] leading-snug text-white/90"
+        style={{ textShadow: '0 1px 8px rgba(0,0,0,0.4)' }}
+      >
+        {noteCaption}
+        <br />
+        {noteCaptionSub}
+      </p>
+
+      <div className="absolute bottom-7 right-[4.5vw] top-[108px] z-20 flex w-[360px] items-center">
+        <div
+          className={`qb-card flex w-full flex-col rounded-[16px] bg-white text-gray-800 shadow-[0_18px_50px_rgba(0,0,0,0.18)] ${
+            step >= 4 ? 'max-h-full overflow-hidden' : 'overflow-visible'
+          }`}
+        >
+          <div
+            ref={mainRef}
+            data-page-scroll
+            className={`min-h-0 px-5 pt-5 ${step >= 4 ? 'overflow-y-auto scrollbar-thin' : 'overflow-visible'}`}
+          >
           <AnimatePresence mode="wait" initial={false}>
 
             {/* STEP 1 — Event Core */}
@@ -1290,11 +1374,13 @@ export function Forms() {
               <motion.div key="step1" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }}>
                 <p className={sectionLabelCls}>Your Event Details</p>
                 {hasSheetPrefill ? (
-                  <p className="mb-4 rounded-[10px] border border-blue-200 bg-blue-50/80 px-4 py-2.5 text-[12px] text-blue-900">
+                  <p className="qb-hide mb-4 rounded-[10px] border border-blue-200 bg-blue-50/80 px-4 py-2.5 text-[12px] text-blue-900">
                     <span className="font-semibold">Blue fields</span> were auto-filled from Enquiry / Sheets — click to confirm (green glow), or edit any time.
                   </p>
                 ) : null}
 
+                {cardPage === 0 && (
+                <>
                 <div className="mb-7">
                   <FormSelect
                     label="Source"
@@ -1305,7 +1391,7 @@ export function Forms() {
                     helper="Where this enquiry originated from"
                     {...dropdownProps('source')}
                   />
-                  <p className="mt-1.5 text-[11.5px] text-gray-400">This should match how the lead first reached us.</p>
+                  <p className="qb-hide mt-1.5 text-[11.5px] text-gray-400">This should match how the lead first reached us.</p>
                 </div>
 
                 <p className={sectionLabelCls}>Vessel &amp; Event Type</p>
@@ -1351,7 +1437,11 @@ export function Forms() {
                     {...dropdownProps('eventType')}
                   />
                 </div>
+                </>
+                )}
 
+                {cardPage === 1 && (
+                <>
                 <p className={sectionLabelCls}>Quote Builder inputs</p>
                 <div className="mb-7 grid grid-cols-2 gap-5">
                   <div>
@@ -1439,6 +1529,13 @@ export function Forms() {
                       ))}
                     </select>
                   </div>
+                </div>
+                </>
+                )}
+
+                {cardPage === 2 && (
+                <>
+                <div className="mb-4 flex flex-col gap-4">
                   <div>
                     <label className={fieldLabelCls}>Group bracket</label>
                     <select
@@ -1503,6 +1600,11 @@ export function Forms() {
                     </div>
                   ) : null}
                 </div>
+                </>
+                )}
+
+                {cardPage === 3 && (
+                <>
                 <div className="mb-7 rounded-[10px] border border-[#e3e6e4] p-4">
                   <p className="text-[13px] font-semibold text-gray-800">Date Flexibility</p>
                   <p className="mt-0.5 text-[12px] text-gray-400">
@@ -1599,6 +1701,8 @@ export function Forms() {
                     </dl>
                   </div>
                 ) : null}
+                </>
+                )}
               </motion.div>
             )}
 
@@ -1648,7 +1752,7 @@ export function Forms() {
                     placeholder="For Section 9 decor × tables"
                     className={fieldCls('noOfTables')}
                   />
-                  <p className="mt-1.5 text-[11.5px] text-gray-400">
+                  <p className="qb-hide mt-1.5 text-[11.5px] text-gray-400">
                     Fixed by vessel: Avontuur 15, London Rose 15, Golden Salamander 8. Other boats are entered manually.
                   </p>
                 </div>
@@ -1667,7 +1771,9 @@ export function Forms() {
                       ['Return', 'returnTime'],
                       ['Disembarkation', 'disembarkation'],
                     ] as [string, keyof FormData][]
-                  ).map(([label, key]) => (
+                  )
+                    .filter((_, index) => (cardPage === 0 ? index < 3 : index === 3))
+                    .map(([label, key]) => (
                     <div key={key}>
                       <label className={fieldLabelCls}>{label}</label>
                       <input
@@ -1680,6 +1786,7 @@ export function Forms() {
                   ))}
                 </div>
 
+                {cardPage === 1 ? (
                 <ItineraryWatch
                   embarkation={data.embarkation}
                   departure={data.departure}
@@ -1687,6 +1794,7 @@ export function Forms() {
                   disembarkation={data.disembarkation}
                   onChangeField={(key, value) => set(key, value)}
                 />
+                ) : null}
               </motion.div>
             )}
 
@@ -2495,98 +2603,28 @@ export function Forms() {
               </motion.div>
             )}
           </AnimatePresence>
-
-          {/* ── Navigation (Cost Approval actions live on the three Step 6 buttons) ── */}
-          {step !== 6 ? (
-          <div className="mt-11 flex items-center justify-between gap-3">
-            {step > 1 ? (
+          </div>
+          <div className="px-5 pb-5 pt-3">
+            {canRetreat ? (
               <button
-                onClick={goBack}
-                className="text-[13px] font-semibold text-gray-400 transition-colors hover:text-gray-700"
+                type="button"
+                onClick={retreatCard}
+                className="mb-2 w-full text-center text-[13px] font-medium text-gray-400 hover:text-gray-600"
               >
                 Back
               </button>
-            ) : (
-              <span />
-            )}
-            {step < LAST_CONTENT_STEP ? (
-              <button
-                onClick={() => {
-                  setErrorMessage('');
-                  goForward();
-                }}
-                className="flex items-center gap-2 rounded-full bg-[#FF5A45] px-8 py-3.5 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-[#F4412A]"
-                data-testid="btn-next"
-              >
-                Next
-              </button>
-            ) : (
-              <button
-                onClick={handleSaveQuote}
-                data-testid="btn-save-quote"
-                className="flex items-center gap-2 rounded-full px-8 py-3.5 text-[13px] font-bold text-white shadow-sm transition-colors hover:brightness-95"
-                style={{ backgroundColor: NOTES_BLUE }}
-              >
-                Save Quote
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            )}
+            ) : null}
+            <button
+              type="button"
+              onClick={advanceCard}
+              data-testid="btn-next"
+              className="h-12 w-full rounded-[8px] bg-[#22a559] text-[15px] font-semibold text-white transition-colors hover:bg-[#1d9450]"
+            >
+              {cardActionLabel}
+            </button>
           </div>
-          ) : null}
         </div>
-      </main>
-
-      {/* ── Right: docked Lead Notes (hidden while a PDF is generating).
-          Schedule Timings swaps the cards for proposal timings — same UX. ── */}
-      {stage === 'idle' ? (
-      <aside
-        className={`sticky top-16 z-[110] flex h-[calc(100vh-4rem)] shrink-0 flex-col overflow-hidden transition-[width] duration-300 ${
-          isNotesOpen || step === 3 ? 'w-[min(380px,32vw)]' : 'w-14'
-        }`}
-      >
-        {step === 3 ? (
-          <ProposalTimingsCard
-            timings={{
-              embarkation: data.embarkation,
-              departure: data.departure,
-              returnTime: data.returnTime,
-              disembarkation: data.disembarkation,
-            }}
-            proposalTimingsNotes={data.proposalTimingsNotes}
-            isOpen={isNotesOpen || step === 3}
-            onToggle={() => setIsNotesOpen((open) => !open)}
-            onResetAuto={() => {
-              setData((prev) => ({
-                ...prev,
-                proposalTimingsAuto: true,
-                proposalTimingsNotes: buildItineraryProposalText(prev),
-              }));
-            }}
-            onNotesChange={(text) => {
-              setData((prev) => ({
-                ...prev,
-                proposalTimingsNotes: text,
-                proposalTimingsAuto: false,
-              }));
-            }}
-          />
-        ) : (
-          <LeadReferenceCard
-            initialEnquiry={data.initialEnquiry}
-            updatedEnquiry={data.keyItems}
-            progressNotes={data.progressNotes}
-            isOpen={isNotesOpen}
-            onToggle={() => setIsNotesOpen((open) => !open)}
-            onUpdatedEnquiryChange={(value) => set('keyItems', value)}
-            onProgressNotesChange={(value) => set('progressNotes', value)}
-            leadKey={leadNotesKey}
-            leadName={quoteLead?.name}
-            referenceNumber={quoteLead?.referenceNumber}
-            email={quoteLead?.email}
-          />
-        )}
-      </aside>
-      ) : null}
+      </div>
 
       {/* ── Quote details overlay (Cost Approval step) ── */}
       <AnimatePresence>

@@ -94,7 +94,7 @@ export function Apps() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-white px-8 py-10">
+    <div className="m-3 min-h-[calc(100vh-4rem-1.5rem)] rounded-[16px] bg-white px-8 py-10 shadow-xl">
 
       {/* Header */}
       <div className="mb-2">

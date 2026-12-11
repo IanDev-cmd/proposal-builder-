@@ -120,8 +120,8 @@ export function Leads() {
     : null;
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] overflow-hidden bg-white">
-      <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex h-[calc(100vh-4rem)] overflow-hidden bg-transparent p-3">
+      <div className="flex flex-1 flex-col overflow-hidden rounded-[16px] bg-white shadow-xl">
         <div className="flex items-center gap-3 border-b border-black/8 bg-white px-8 py-3 shrink-0">
           <div className="flex items-center gap-2 border border-black/12 px-3 py-2 w-[200px] shrink-0 focus-within:border-[#FF5A45] transition-colors">
             <Search className="h-[14px] w-[14px] shrink-0 text-black/30" />

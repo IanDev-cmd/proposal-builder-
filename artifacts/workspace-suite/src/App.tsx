@@ -45,6 +45,7 @@ function SyncOnRoute() {
 }
 
 function Router() {
+  const [location] = useLocation();
   const [quoteBuilderKey, setQuoteBuilderKey] = useState(0);
   useEffect(() => {
     const onFresh = () => setQuoteBuilderKey((n) => n + 1);
@@ -59,7 +60,7 @@ function Router() {
     <>
       <ScrollToTop />
       <SyncOnRoute />
-      <AppNav />
+      {location === '/quote-builder' ? null : <AppNav />}
       <Switch>
         <Route path="/home" component={Home} />
         <Route path="/">{() => <Redirect to="/home" />}</Route>
@@ -80,6 +81,12 @@ function Router() {
 function App() {
   return (
     <TooltipProvider>
+      <img
+        src="/landscape-bg.jpg"
+        alt=""
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full"
+        style={{ objectFit: 'fill' }}
+      />
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <TeamPasswordGate>
           <ActiveLeadProvider>

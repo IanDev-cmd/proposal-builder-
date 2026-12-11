@@ -83,7 +83,7 @@ export function FluidFillCircle({
 /* DNB-style pill input: rounded, soft border, teal focus ring */
 export const inputCls =
   'w-full rounded-[10px] border border-[#e3e6e4] bg-white px-4 py-3.5 text-[13.5px] text-gray-800 placeholder-gray-400 outline-none focus:border-[#FF5A45] focus:ring-4 focus:ring-[#FF5A45]/12 transition-all appearance-none';
-export const sectionLabelCls = 'mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7c8a82]';
+export const sectionLabelCls = 'qb-section mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7c8a82]';
 export const fieldLabelCls = 'mb-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-gray-700';
 
 /* ─── Custom Multi-Select (checkbox pill dropdown) ─── */

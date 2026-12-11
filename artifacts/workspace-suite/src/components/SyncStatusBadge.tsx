@@ -17,10 +17,10 @@ export function SyncStatusBadge() {
       data-testid="sync-status"
       className={`mr-3 hidden text-[11px] font-medium sm:inline ${
         snap.label === 'Synced'
-          ? 'text-black/40'
+          ? 'text-white/75'
           : snap.label === 'Syncing...'
-            ? 'text-[#2F7CF6]'
-            : 'text-black/45'
+            ? 'text-white'
+            : 'text-white/70'
       }`}
     >
       {snap.label}

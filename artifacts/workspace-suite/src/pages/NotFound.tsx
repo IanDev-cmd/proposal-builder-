@@ -6,11 +6,11 @@ export default function NotFound() {
   const [, navigate] = useLocation();
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center bg-white">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <AlertCircle className="h-12 w-12 text-black/20" />
-        <h1 className="text-[22px] font-bold text-black">404 — Page not found</h1>
-        <p className="text-[13px] text-black/40">
+    <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center bg-transparent">
+      <div className="flex flex-col items-center gap-4 text-center text-white" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.45)' }}>
+        <AlertCircle className="h-12 w-12 text-white" />
+        <h1 className="text-[22px] font-bold text-white">404 — Page not found</h1>
+        <p className="text-[13px] text-white/80">
           The page you're looking for doesn't exist.
         </p>
         <button
