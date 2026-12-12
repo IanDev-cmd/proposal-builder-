@@ -1,10 +1,6 @@
 import type { MutableRefObject } from 'react';
 import { addProposal, markProposalJustGenerated } from '@/lib/proposalStore';
-import {
-  filenameFromContentDisposition,
-  proposalFileStem,
-  proposalFilenameFromRecord,
-} from '@/lib/proposalFilename';
+import { proposalFileStem, proposalFilenameFromRecord } from '@/lib/proposalFilename';
 import { buildStargtmPayload, calcFinancials, type QuoteFormInput } from '@/lib/quoteFinance';
 import { writeQuoteStatus } from '@/lib/sheetsSync';
 import { resolveStaffContactFromInsertIds } from '@/lib/staffContacts';
@@ -33,6 +29,7 @@ import {
   parseEngineWarningHeader,
 } from '@/lib/engineWarnings';
 import { clearQuoteLead, type QuoteLead } from '@/lib/quoteLeadStore';
+import { leadFromSavedQuote } from '@/lib/restoreSavedQuote';
 import { getSavedQuote, listSavedQuotes, persistSavedQuote } from '@/lib/savedQuotesStore';
 import { savedQuoteId as versionedQuoteId } from '@/lib/quoteBuilderCatalog';
 import { LAST_CONTENT_STEP } from '@/pages/forms/useQuoteWizardState';
@@ -390,21 +387,20 @@ export async function runProposalGeneration(ctx: ProposalGenerationContext): Pro
     }
 
     const proposalId = `proposal-${Date.now()}`;
+    const savedQuote = pendingGenerateIdRef.current ? getSavedQuote(pendingGenerateIdRef.current) : null;
+    const namedLead = quoteLead?.name || quoteLead?.referenceNumber ? quoteLead : leadFromSavedQuote(savedQuote);
     const fileStem = proposalFileStem({
-      contactName: quoteLead?.name,
-      companyName: quoteLead?.company,
-      referenceCode: quoteLead?.referenceNumber,
+      contactName: namedLead?.name,
+      companyName: namedLead?.company,
+      referenceCode: namedLead?.referenceNumber,
       quoteVersion: data.quoteVersion,
     });
     const filename = proposalFilenameFromRecord({
-      filename:
-        res.headers.get('X-Proposal-Filename') ||
-        filenameFromContentDisposition(res.headers.get('Content-Disposition')) ||
-        `${fileStem}.pdf`,
+      filename: `${fileStem}.pdf`,
       title: fileStem,
-      leadName: quoteLead?.name,
-      leadCompany: quoteLead?.company,
-      referenceNumber: quoteLead?.referenceNumber,
+      leadName: namedLead?.name,
+      leadCompany: namedLead?.company,
+      referenceNumber: namedLead?.referenceNumber,
     });
     const saved = await addProposal({
       id: proposalId,
@@ -417,10 +413,10 @@ export async function runProposalGeneration(ctx: ProposalGenerationContext): Pro
       guestCount: data.guestCount,
       grandTotal: fin.grand,
       pdfDataUrl,
-      leadName: quoteLead?.name,
-      leadEmail: quoteLead?.email,
-      leadCompany: quoteLead?.company,
-      referenceNumber: quoteLead?.referenceNumber,
+      leadName: namedLead?.name,
+      leadEmail: namedLead?.email || quoteLead?.email,
+      leadCompany: namedLead?.company,
+      referenceNumber: namedLead?.referenceNumber,
     });
 
     if (!saved) {
