@@ -36,6 +36,7 @@ import {
   DAY_PERIODS,
   GROUP_BRACKETS,
   QUOTE_VERSIONS,
+  SECTION_META,
   acceptQuoteVersion,
   findSavedQuoteByVersion,
   quoteLeadKey,
@@ -447,6 +448,7 @@ export function Forms() {
   const [isNotesOpen, setIsNotesOpen] = useState(true);
   const [draftReady, setDraftReady] = useState(false);
   const [eventCorePage, setEventCorePage] = useState(0);
+  const [costSectionIndex, setCostSectionIndex] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -456,7 +458,7 @@ export function Forms() {
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [step, eventCorePage]);
+  }, [step, eventCorePage, costSectionIndex]);
 
   useEffect(() => {
     if (step === 3) setIsNotesOpen(true);
@@ -1200,6 +1202,7 @@ export function Forms() {
         (quoteLead.preparedBy || quoteLead.market || quoteLead.yearOfEvent || quoteLead.bestTimeToCall)),
   );
   const eventCorePageCount = eventCoreSheetPage ? 4 : 3;
+  const costSectionCount = SECTION_META.filter((section) => section.id !== 'contingency').length;
   const stepTitle = STEPS.find((item) => item.n === step)?.label ?? '';
 
   const advance = () => {
@@ -1208,6 +1211,11 @@ export function Forms() {
       setEventCorePage((page) => page + 1);
       return;
     }
+    if (step === 4 && costSectionIndex < costSectionCount - 1) {
+      setCostSectionIndex((index) => index + 1);
+      return;
+    }
+    if (step === 3) setCostSectionIndex(0);
     goForward();
   };
 
@@ -1216,7 +1224,12 @@ export function Forms() {
       setEventCorePage((page) => page - 1);
       return;
     }
+    if (step === 4 && costSectionIndex > 0) {
+      setCostSectionIndex((index) => index - 1);
+      return;
+    }
     if (step === 2) setEventCorePage(eventCorePageCount - 1);
+    if (step === 5) setCostSectionIndex(costSectionCount - 1);
     goBack();
   };
 
@@ -1340,54 +1353,39 @@ export function Forms() {
                 <div className="mb-7 grid grid-cols-2 gap-5">
                   <div>
                     <label className={fieldLabelCls}>Quote version</label>
-                    <select
-                      value={
-                        (QUOTE_VERSIONS as readonly string[]).includes(data.quoteVersion)
-                          ? data.quoteVersion
-                          : laterQuoteVersion(data.quoteVersion) || 'V1'
-                      }
-                      onChange={(e) => applyQuoteVersion(e.target.value)}
-                      className={fieldCls('quoteVersion')}
-                    >
-                      {QUOTE_VERSIONS.map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
-                      {laterQuoteVersion(data.quoteVersion) ? (
-                        <option value={data.quoteVersion}>{data.quoteVersion}</option>
-                      ) : null}
-                    </select>
-                    <div className="mt-2 flex items-center gap-2">
+                    <div className="flex items-stretch gap-2">
                       <button
                         type="button"
                         aria-label="Previous quote version"
                         onClick={() => stepQuoteVersion(-1)}
-                        className="h-10 w-10 shrink-0 rounded-[10px] border border-[#e3e6e4] text-[18px] font-semibold text-gray-700 hover:border-[#FF5A45]"
+                        className="flex w-11 shrink-0 items-center justify-center rounded-[10px] border border-[#e3e6e4] text-[18px] font-semibold text-gray-700 hover:border-[#FF5A45]"
                       >
                         −
                       </button>
-                      <input
-                        type="text"
-                        value={versionField}
-                        onChange={(e) => setVersionField(e.target.value)}
-                        onBlur={() => {
-                          const next = acceptQuoteVersion(versionField);
-                          if (next) applyQuoteVersion(next);
-                          else setVersionField(data.quoteVersion || 'V1');
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                        }}
-                        placeholder="V5"
-                        aria-label="Type quote version"
-                        className={fieldCls('quoteVersion')}
-                      />
+                      <select
+                        value={
+                          (QUOTE_VERSIONS as readonly string[]).includes(data.quoteVersion)
+                            ? data.quoteVersion
+                            : laterQuoteVersion(data.quoteVersion) || 'V1'
+                        }
+                        onChange={(e) => applyQuoteVersion(e.target.value)}
+                        aria-label="Quote version"
+                        className={`${fieldCls('quoteVersion')} min-w-0 flex-1`}
+                      >
+                        {QUOTE_VERSIONS.map((v) => (
+                          <option key={v} value={v}>
+                            {v}
+                          </option>
+                        ))}
+                        {laterQuoteVersion(data.quoteVersion) ? (
+                          <option value={data.quoteVersion}>{data.quoteVersion}</option>
+                        ) : null}
+                      </select>
                       <button
                         type="button"
                         aria-label="Next quote version"
                         onClick={() => stepQuoteVersion(1)}
-                        className="h-10 w-10 shrink-0 rounded-[10px] border border-[#e3e6e4] text-[18px] font-semibold text-gray-700 hover:border-[#FF5A45]"
+                        className="flex w-11 shrink-0 items-center justify-center rounded-[10px] border border-[#e3e6e4] text-[18px] font-semibold text-gray-700 hover:border-[#FF5A45]"
                       >
                         +
                       </button>
@@ -1700,6 +1698,8 @@ export function Forms() {
                   bespokeLines={data.bespokeLines}
                   prefilledLineIds={prefilledLineIds}
                   prefilledBespoke={prefilledKeys.has('bespokeLines')}
+                  activeIndex={costSectionIndex}
+                  onActiveIndex={setCostSectionIndex}
                   onToggleLine={toggleLine}
                   onBespokeChange={(lines) => {
                     clearPrefill('bespokeLines');

@@ -9,7 +9,6 @@ import {
   MessageSquareText,
   Minimize2,
   Phone,
-  Plus,
   Search,
   Sparkles,
   StickyNote,
@@ -88,7 +87,6 @@ export function LeadNotesTimeline({
   onSelect,
   fullscreen,
   onToggleFullscreen,
-  onAdd,
   onSummarize,
   summarizing,
   onEditBody,
@@ -136,17 +134,6 @@ export function LeadNotesTimeline({
       {children ? (
         <div className="absolute inset-x-3 bottom-[5.5rem] z-20 max-h-[50%] overflow-y-auto">{children}</div>
       ) : null}
-
-      <button
-        type="button"
-        onClick={onAdd}
-        aria-label="Add note"
-        data-testid="lead-notes-add"
-        className="absolute bottom-6 left-1/2 z-10 flex h-14 w-14 -translate-x-1/2 items-center justify-center text-white shadow-[0_10px_24px_rgba(47,124,246,0.38)] transition-transform hover:scale-[1.04] active:scale-95"
-        style={{ backgroundColor: NOTES_BLUE, borderRadius: 18 }}
-      >
-        <Plus className="h-7 w-7" strokeWidth={2.5} />
-      </button>
 
       <button
         type="button"
