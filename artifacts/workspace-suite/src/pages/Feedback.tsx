@@ -598,8 +598,17 @@ export function Feedback() {
 
         <div className="mt-8 w-full max-w-[440px] rounded-[28px] border border-black/[0.06] bg-white px-7 py-7 shadow-[0_24px_60px_-28px_rgba(16,26,21,0.45)]">
           {sent ? (
-            <div className="py-10 text-center" aria-live="polite">
-              <p className="text-[22px] font-bold text-[#101a15]">Sent to Ian.</p>
+            <div className="flex flex-col items-center py-8 text-center" aria-live="polite">
+              <svg viewBox="0 0 120 120" className="h-28 w-28" aria-hidden="true">
+                <circle cx="60" cy="60" r="52" fill="none" stroke="#22C55E" strokeWidth="6" strokeLinecap="round" strokeDasharray="327" strokeDashoffset="327">
+                  <animate attributeName="stroke-dashoffset" from="327" to="0" dur="0.55s" fill="freeze" />
+                </circle>
+                <path d="M36 62 L54 80 L86 44" fill="none" stroke="#22C55E" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="90" strokeDashoffset="90">
+                  <animate attributeName="stroke-dashoffset" from="90" to="0" dur="0.35s" begin="0.4s" fill="freeze" />
+                </path>
+              </svg>
+              <p className="mt-5 text-[22px] font-bold text-[#101a15]">Success Sent to Developer.</p>
+              <p className="mt-2 text-[15px] text-[#5c675f]">We value your feedback.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -607,7 +616,7 @@ export function Feedback() {
                   setErrors({});
                   setSent(false);
                 }}
-                className="mt-6 text-[14px] font-semibold text-[#FF5A45] hover:text-[#E22A12]"
+                className="mt-7 rounded-full bg-[#FF5A45] px-6 py-2.5 text-[14px] font-bold text-white transition-colors hover:bg-[#E22A12]"
               >
                 Send another
               </button>

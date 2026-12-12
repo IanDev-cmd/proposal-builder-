@@ -125,7 +125,9 @@ describe('Feedback page', () => {
 
     vi.mocked(sendFeedback).mockResolvedValueOnce(undefined);
     fireEvent.submit(screen.getByTestId('feedback-send').closest('form')!);
-    expect(await screen.findByText('Sent to Ian.')).toBeTruthy();
+    expect(await screen.findByText('Success Sent to Developer.')).toBeTruthy();
+    expect(screen.getByText('We value your feedback.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send another' })).toBeTruthy();
     const sentPayload = vi.mocked(sendFeedback).mock.calls[1][0];
     expect(sentPayload).toMatchObject({
       about: 'change',
