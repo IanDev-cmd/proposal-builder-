@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
-import { Users, ClipboardList, FileText, Check, ArrowRight, Bookmark } from 'lucide-react';
+import { Users, ClipboardList, FileText, Check, ArrowRight, Bookmark, MessageSquare } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { emitFreshQuoteBuilder } from '@/lib/quoteBuilderSession';
 
@@ -35,6 +35,12 @@ const TILES: Tile[] = [
     label: 'Proposal Doc',
     icon: FileText,
     features: ['Open generated PDFs', 'Search the proposal list', 'Preview, share or download', 'Edit from the linked quote'],
+  },
+  {
+    href: '/feedback',
+    label: 'Feedback',
+    icon: MessageSquare,
+    features: ['Report something that failed', 'Ask for a change', 'Point at the page and field', 'Email Ian from the form'],
   },
 ];
 

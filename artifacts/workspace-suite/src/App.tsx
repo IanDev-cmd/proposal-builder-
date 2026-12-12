@@ -11,6 +11,7 @@ import { Forms as QuoteBuilder } from '@/pages/Forms';
 import { SavedQuotes } from '@/pages/SavedQuotes';
 import { QuoteReview } from '@/pages/QuoteReview';
 import { ProposalDoc } from '@/pages/ProposalDoc';
+import { Feedback } from '@/pages/Feedback';
 import { Timeline } from '@/pages/Timeline';
 import { Settings } from '@/pages/Settings';
 import { Apps } from '@/pages/Apps';
@@ -68,6 +69,7 @@ function Router() {
         <Route path="/saved-quotes/:id" component={QuoteReview} />
         <Route path="/saved-quotes" component={SavedQuotes} />
         <Route path="/proposal-doc" component={ProposalDoc} />
+        <Route path="/feedback" component={Feedback} />
         <Route path="/timeline" component={Timeline} />
         <Route path="/settings" component={Settings} />
         <Route path="/apps" component={Apps} />
