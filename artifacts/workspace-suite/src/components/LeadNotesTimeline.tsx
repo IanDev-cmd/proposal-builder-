@@ -22,8 +22,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { POINT_KINDS, pointKindMeta, type NotePoint, type PointKind } from '@/lib/leadNotes';
 
 export const NOTES_BLUE = '#2F7CF6';
-export const NOTES_LINE = '#C5D9F8';
-export const NOTES_DOT = '#8BB6F0';
 export const NOTES_CARD = '#F3F4F6';
 
 const KIND_ICONS: Record<PointKind, LucideIcon> = {
@@ -115,12 +113,7 @@ export function LeadNotesTimeline({
         ) : (
           <div className={cols === 2 ? 'grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-10' : ''}>
             {groups.map((group, gi) => (
-              <div key={`col-${gi}`} className="relative pl-8">
-                <div
-                  className="absolute bottom-6 left-[11px] top-6 w-px"
-                  style={{ backgroundColor: NOTES_LINE }}
-                  aria-hidden
-                />
+              <div key={`col-${gi}`}>
                 <div className="flex flex-col gap-4">
                   {group.map((card) => (
                     <TimelineNoteCard
@@ -198,30 +191,7 @@ function TimelineNoteCard({
   const canDelete = Boolean(onDelete && card.id !== 'enquiry');
 
   return (
-    <div className="relative">
-      <span
-        className="absolute -left-8 top-7 z-[1] block rounded-full bg-white"
-        style={
-          active
-            ? {
-                width: 16,
-                height: 16,
-                left: -25,
-                top: 28,
-                backgroundColor: NOTES_BLUE,
-                boxShadow: `0 0 0 3px #fff, 0 0 0 5px ${NOTES_BLUE}`,
-              }
-            : {
-                width: 12,
-                height: 12,
-                left: -23,
-                top: 30,
-                border: `2px solid ${NOTES_DOT}`,
-                backgroundColor: '#fff',
-              }
-        }
-        aria-hidden
-      />
+    <div>
       <motion.div
         role="button"
         tabIndex={0}
