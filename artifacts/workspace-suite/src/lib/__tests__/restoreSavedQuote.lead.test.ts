@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getQuoteLead, setQuoteLead, type QuoteLead } from '@/lib/quoteLeadStore';
-import { restoreSavedQuote } from '@/lib/restoreSavedQuote';
+import { leadFromSavedQuote, restoreSavedQuote } from '@/lib/restoreSavedQuote';
 import type { SavedQuote } from '@/lib/savedQuotesStore';
 
 function memoryStorage(): Storage {
@@ -89,7 +89,10 @@ describe('opening a saved quote does not keep the previous client', () => {
     expect(getQuoteLead()?.name).toBe('Su Vaughan');
 
     await restoreSavedQuote(michael);
-    expect(getQuoteLead()).toBeNull();
+    expect(getQuoteLead()?.name).toBe('Michael Emmerson');
+    expect(getQuoteLead()?.referenceNumber).toBe('WE.19323');
+    expect(getQuoteLead()?.email).toBe('');
+    expect(getQuoteLead()?.company).toBe('');
     expect(suQuote.lead?.email).toBe('su@sriservices.co.uk');
     expect(michael.data).toMatchObject({
       eventType: 'Transfer',
@@ -97,5 +100,22 @@ describe('opening a saved quote does not keep the previous client', () => {
       progressNotes: 'DODGY transfer notes',
     });
     expect(JSON.stringify(michael)).not.toContain('su@sriservices.co.uk');
+  });
+
+  it('names a proposal from the quote row when the lead record is empty', () => {
+    const named = leadFromSavedQuote({
+      lead: null,
+      leadName: 'Sarah Cutmore',
+      referenceNumber: 'WE.19362',
+      title: 'Proposal - Sarah Cutmore (Cnetwork) - WE.19362_V1 (V1)',
+      eventType: 'Social Gathering',
+      eventDate: '',
+      guestCount: '20',
+      vesselType: 'WEOTT I (Rose)',
+    });
+    expect(named?.name).toBe('Sarah Cutmore');
+    expect(named?.company).toBe('Cnetwork');
+    expect(named?.referenceNumber).toBe('WE.19362');
+    expect(named?.email).toBe('');
   });
 });

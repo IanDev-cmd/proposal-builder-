@@ -1,5 +1,5 @@
 import { markOpenQuoteDraft, quoteDraftKey, saveQuoteDraft } from '@/lib/quoteDraftStore';
-import { clearQuoteLead, markQuoteBuilderStartAt, setQuoteLead } from '@/lib/quoteLeadStore';
+import { clearQuoteLead, markQuoteBuilderStartAt, setQuoteLead, type QuoteLead } from '@/lib/quoteLeadStore';
 import {
   nextFreeQuoteVersion,
   quoteVersionOf,
@@ -24,12 +24,66 @@ function wizardStep(step?: number): number {
   return Number(step) >= 1 && Number(step) <= 7 ? Number(step) : EVENT_CORE_STEP;
 }
 
+function initialsFrom(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
+}
+
+/** Company inside "Proposal - Name (Company) - REF". */
+export function companyFromQuoteTitle(title?: string | null): string {
+  const match = String(title || '').match(/^Proposal\s*-\s*.+?\(([^)]+)\)\s*-/i);
+  return match?.[1]?.trim() || '';
+}
+
+/**
+ * The lead attached to a saved quote. Older rows stored the name and reference
+ * on the quote itself and left `lead` empty, which named the PDF "Contact TBC".
+ */
+export function leadFromSavedQuote(quote: Pick<SavedQuote, 'lead' | 'leadName' | 'referenceNumber' | 'title' | 'eventType' | 'eventDate' | 'guestCount' | 'vesselType'> | null | undefined): QuoteLead | null {
+  if (!quote) return null;
+  if (quote.lead && (quote.lead.name || quote.lead.referenceNumber)) return quote.lead;
+  const name = String(quote.leadName || '').trim();
+  const referenceNumber = String(quote.referenceNumber || '').trim();
+  if (!name && !referenceNumber) return null;
+  return {
+    id: 0,
+    name,
+    email: '',
+    phone: '',
+    designation: '',
+    company: companyFromQuoteTitle(quote.title),
+    referenceNumber,
+    initials: initialsFrom(name),
+    color: '#FF5A45',
+    eventType: quote.eventType || undefined,
+    eventDateDisplay: quote.eventDate || undefined,
+    groupSize: quote.guestCount || undefined,
+    vessels: quote.vesselType || undefined,
+  };
+}
+
+/** Form fields from the quote row when the saved form body left them blank. */
+export function quoteFormPatch(quote: SavedQuote): Record<string, unknown> {
+  const data = quote.data && typeof quote.data === 'object' ? { ...quote.data } : {};
+  const vessels = vesselList(quote, data);
+  if (vessels.length) data.vesselType = vessels;
+  if (!data.eventType && quote.eventType) data.eventType = quote.eventType;
+  if ((data.guestCount == null || data.guestCount === '') && quote.guestCount) data.guestCount = String(quote.guestCount);
+  if (!data.eventDate && quote.eventDate) data.eventDate = quote.eventDate;
+  return data;
+}
+
 /** Load a saved quote into Quote Builder (lead + draft). Does not navigate. */
 export async function restoreSavedQuote(quote: SavedQuote, step?: number): Promise<void> {
   const openAt = step ?? wizardStep(quote.step);
   clearFreshQuoteBuilderFlag();
   consumePendingGenerate();
-  if (quote.lead) setQuoteLead(quote.lead);
+  const named = leadFromSavedQuote(quote);
+  if (named) setQuoteLead(named);
   else clearQuoteLead();
   markQuoteBuilderStartAt(openAt);
   const version = String((quote.data as { quoteVersion?: string } | undefined)?.quoteVersion || 'V1');
