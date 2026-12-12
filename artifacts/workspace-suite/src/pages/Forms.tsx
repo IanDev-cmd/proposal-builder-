@@ -7,6 +7,7 @@ import { ItineraryWatch } from '@/components/ItineraryWatch';
 import { LeadReferenceCard } from '@/components/LeadReferenceCard';
 import { ProposalTimingsCard } from '@/components/ProposalTimingsCard';
 import { getQuoteLead, setQuoteLead, consumeQuoteBuilderStartStep, type QuoteLead } from '@/lib/quoteLeadStore';
+import { leadFromSavedQuote, quoteFormPatch } from '@/lib/restoreSavedQuote';
 import { loadQuoteNotesDraft, saveQuoteNotesDraft } from '@/lib/leadNotes';
 import { consumeOpenQuoteDraftKey, loadQuoteDraft, quoteDraftKey, saveQuoteDraft } from '@/lib/quoteDraftStore';
 import { consumeFreshQuoteBuilder } from '@/lib/quoteBuilderSession';
@@ -330,7 +331,7 @@ export function Forms() {
   const openedLead = freshStartRef.current
     ? null
     : pendingQuote
-      ? pendingQuote.lead || null
+      ? leadFromSavedQuote(pendingQuote)
       : getQuoteLead();
   const [quoteLead] = useState<QuoteLead | null>(() => openedLead);
   const [leadInit] = useState(() => formFromLead(openedLead));
@@ -342,10 +343,10 @@ export function Forms() {
   });
   const [data, setData] = useState<FormData>(() => {
     if (freshStartRef.current) return { ...INIT };
-    if (pendingQuote?.data) {
+    if (pendingQuote) {
       return fillRatePeriods({
         ...INIT,
-        ...(pendingQuote.data as FormData),
+        ...(quoteFormPatch(pendingQuote) as FormData),
         ...(fromSavedGenerateRef.current ? { costApproved: true } : {}),
       });
     }
@@ -509,11 +510,13 @@ export function Forms() {
       (pendingQuote?.data as FormData | undefined)?.quoteVersion || data.quoteVersion || 'V1';
     const hydrate = pendingId
       ? getSavedQuoteAsync(pendingId).then((row) => {
-          if (cancelled || !row?.data || !Object.keys(row.data).length) return;
+          if (cancelled || !row) return;
+          const patched = quoteFormPatch(row);
+          if (!Object.keys(patched).length) return;
           setData(
             fillRatePeriods({
               ...INIT,
-              ...(row.data as FormData),
+              ...(patched as FormData),
               ...(fromSavedGenerateRef.current ? { costApproved: true } : {}),
             }),
           );
@@ -1186,15 +1189,20 @@ export function Forms() {
 
   useEffect(() => {
     if (!draftReady) return;
-    if (!peekPendingGenerate()) return;
+    const pendingId = peekPendingGenerate();
+    if (!pendingId) return;
+    const row = getSavedQuote(pendingId);
+    const formBlank = !data.vesselType?.length && !data.eventType && !String(data.guestCount || '').trim();
+    const quoteHasDetail = Boolean(row && (row.vesselType || row.eventType || row.guestCount));
+    if (formBlank && quoteHasDetail) return;
     consumePendingGenerate();
     const t = window.setTimeout(() => {
       void handleGenerate();
     }, 80);
     return () => window.clearTimeout(t);
-    // Mount-once after pending saved quote is in state.
+    // Start only after the saved quote's vessel, event, and guests are on the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftReady]);
+  }, [draftReady, data.vesselType, data.eventType, data.guestCount]);
 
   const eventCoreSheetPage = Boolean(
     data.budget ||
