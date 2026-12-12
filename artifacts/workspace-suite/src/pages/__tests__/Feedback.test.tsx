@@ -111,7 +111,7 @@ describe('Feedback page', () => {
       target: { value: 'Rename Guest count to Party size.' },
     });
 
-    vi.mocked(sendFeedback).mockRejectedValueOnce(new Error('Unknown action: FeedbackMail'));
+    vi.mocked(sendFeedback).mockRejectedValueOnce(new Error('Could not send feedback'));
     fireEvent.submit(screen.getByTestId('feedback-send').closest('form')!);
     await waitFor(() => {
       expect(toastError).toHaveBeenCalledWith(expect.objectContaining({ key: 'feedback-send', title: 'Could not send feedback' }));
