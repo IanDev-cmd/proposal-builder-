@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import {
   SECTION_META,
   linesForSection,
@@ -31,9 +31,8 @@ export function QuoteCostLines({
   onBespokeChange,
 }: Props) {
   const [amountDraft, setAmountDraft] = useState<Record<string, string>>({});
-  const [open, setOpen] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(SECTION_META.map((s) => [s.id, s.id === 'catering' || s.id === 'entertainment'])),
-  );
+  const sections = SECTION_META.filter((s) => s.id !== 'contingency');
+  const [activeId, setActiveId] = useState<string>(sections[0]?.id ?? 'vessel');
   const selected = useMemo(() => new Set(selectedLineIds), [selectedLineIds]);
   const calcData = useMemo(
     () => ({ ...data, selectedLineIds, bespokeLines }),
@@ -54,9 +53,7 @@ export function QuoteCostLines({
   }, [breakdown.lines]);
   const missingVessel = !(data.vesselType && data.vesselType[0]);
 
-  const toggleOpen = (id: string) => setOpen((p) => ({ ...p, [id]: !p[id] }));
-
-  const sections = SECTION_META.filter((s) => s.id !== 'contingency');
+  const active = sections.find((sec) => sec.id === activeId) ?? sections[0];
 
   return (
     <div className="flex flex-col gap-3">
@@ -68,15 +65,33 @@ export function QuoteCostLines({
           </p>
         </div>
       ) : null}
-      <p className="text-[12px] text-gray-500">
-        YES lines from Quote Builder 2026 · rates from Cost Mother
-        {breakdown.rateParts
-          ? ` (${breakdown.rateParts.vessel} · ${breakdown.rateParts.weeklyPeriod} · ${breakdown.rateParts.dayPeriod} · ${breakdown.rateParts.groupBracket})`
-          : ''}
-        . Untick to remove a default add-on.
-      </p>
+      <div className="sticky top-0 z-[1] bg-white pb-1" role="tablist" aria-label="Cost sections">
+        <div className="flex flex-nowrap items-center gap-2">
+          {sections.map((sec, index) => {
+            const on = sec.id === active?.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-label={sec.title}
+                title={sec.title}
+                onClick={() => setActiveId(sec.id)}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-bold transition-colors ${
+                  on
+                    ? 'bg-[#22C55E] text-white'
+                    : 'border border-[#D1D5DB] bg-white text-[#9CA3AF] hover:border-[#22C55E] hover:text-[#16A34A]'
+                }`}
+              >
+                {index + 1}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-      {sections.map((sec) => {
+      {active ? [active].map((sec) => {
         if (sec.id === 'bespoke') {
           const secTotal = breakdown.sectionTotals.bespoke || 0;
           return (
@@ -167,14 +182,9 @@ export function QuoteCostLines({
         const lines = linesForSection(sec.id as QuoteSectionId);
         const secTotal = money(breakdown.sectionTotals[sec.id] || 0);
         const selectedCount = lines.filter((l) => selected.has(l.id)).length;
-        const isOpen = open[sec.id];
         return (
           <div key={sec.id} className="overflow-hidden rounded-[10px] border border-[#e3e6e4]">
-            <button
-              type="button"
-              onClick={() => toggleOpen(sec.id)}
-              className="flex w-full items-center justify-between bg-[#fafafa] px-4 py-3 text-left"
-            >
+            <div className="flex w-full items-center justify-between bg-[#fafafa] px-4 py-3 text-left">
               <div>
                 <p className="text-[13px] font-semibold text-gray-800">{sec.title}</p>
                 {sec.hint && <p className="text-[11px] text-gray-400">{sec.hint}</p>}
@@ -184,13 +194,9 @@ export function QuoteCostLines({
                   {selectedCount}/{lines.length}
                 </span>
                 <span className="text-[13px] font-bold text-[#00e676]">£{secTotal.toFixed(2)}</span>
-                <ChevronDown
-                  className={`h-4 w-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                />
               </div>
-            </button>
-            {isOpen && (
-              <div className="flex flex-col gap-1 border-t border-[#f0f0f0] p-2">
+            </div>
+            <div className="flex flex-col gap-1 border-t border-[#f0f0f0] p-2">
                 {lines.map((line) => {
                   const on = selected.has(line.id);
                   const amt = amountById.get(line.id) || 0;
@@ -234,10 +240,9 @@ export function QuoteCostLines({
                   );
                 })}
               </div>
-            )}
           </div>
         );
-      })}
+      }) : null}
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between rounded-[10px] border border-[#e3e6e4] bg-[#fafafa] px-4 py-3">
