@@ -11,6 +11,7 @@ ENDPOINTS
     POST /auth/logout    revoke session
     GET  /templates      list categories, event types, slots
     GET  /inserts        list optional proposal inserts (vessel/staff)
+    POST /feedback       Feedback page note → email
     POST /generate       JSON payload → PDF binary
                          Prefer payload.template_id for manual selection (MVP).
                          Optional payload.selectedInserts: string[] of insert ids.
@@ -55,6 +56,7 @@ from workspace_store import (
     catalog_put_body,
 )
 from catalog import get_catalog
+from feedback_mail import FeedbackMailError, send_feedback
 from measure import warm_profiles
 from inserts import get_insert_manifest, list_inserts
 from profile_validation import ProfileValidationError
@@ -201,6 +203,19 @@ def auth_touch():
 def auth_logout():
     revoke(getattr(g, "team_session", {}) or {})
     return jsonify(ok=True)
+
+
+@app.post("/feedback")
+def feedback():
+    note = request.get_json(force=True, silent=True)
+    if not isinstance(note, dict):
+        return jsonify(ok=False, error="Request body must be valid JSON"), 400
+    try:
+        send_feedback(note)
+    except FeedbackMailError as exc:
+        app.logger.warning("feedback mail rejected: %s", exc)
+        return jsonify(ok=False, error=str(exc)), exc.status
+    return jsonify(ok=True, emailed=True)
 
 
 @app.get("/")
