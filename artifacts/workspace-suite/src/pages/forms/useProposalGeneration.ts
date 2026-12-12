@@ -1,5 +1,5 @@
 import type { MutableRefObject } from 'react';
-import { addProposal } from '@/lib/proposalStore';
+import { addProposal, markProposalJustGenerated } from '@/lib/proposalStore';
 import {
   filenameFromContentDisposition,
   proposalFileStem,
@@ -478,6 +478,7 @@ export async function runProposalGeneration(ctx: ProposalGenerationContext): Pro
 
     clearQuoteLead();
     setStage('done');
+    markProposalJustGenerated(proposalId);
     setTimeout(() => navigate('/proposal-doc'), 400);
   } catch (err) {
     const msg = formatError(err, 'Failed to generate the proposal.');

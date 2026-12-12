@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -7,7 +7,17 @@ import {
   FileIcon as FileGeneratedIcon,
   Maximize2, Mail, HardDrive, Box, MessageCircle, Trash2, Link2,
 } from 'lucide-react';
-import { loadProposals, getProposal, subscribeProposals, deleteProposal, type GeneratedProposal } from '@/lib/proposalStore';
+import {
+  loadProposals,
+  getProposal,
+  subscribeProposals,
+  deleteProposal,
+  readProposalNameSnapshot,
+  mergeProposalNames,
+  consumeProposalJustGenerated,
+  type GeneratedProposal,
+} from '@/lib/proposalStore';
+import { cloudListProposals } from '@/lib/workspaceCloud';
 import { requestWorkspaceSync } from '@/lib/syncManager';
 import { downloadNamedPdf, isLegacyEventVesselProposal, proposalFilenameFromRecord } from '@/lib/proposalFilename';
 import { ShareOverlay, ShareTriggerButton } from '@/components/ShareOverlay';
@@ -92,6 +102,10 @@ function FileIcon({ file }: { file: ProposalFile }) {
   );
 }
 
+function withoutPdf(rows: GeneratedProposal[]): GeneratedProposal[] {
+  return rows.map((row) => ({ ...row, pdfDataUrl: '' }));
+}
+
 function proposalShareUrl(id: string): string {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   return `${window.location.origin}${base}/proposal-doc?id=${encodeURIComponent(id)}`;
@@ -102,42 +116,98 @@ export function ProposalDoc() {
   const [, navigate] = useLocation();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [starred, setStarred] = useState<Set<string>>(new Set());
-  const [generated, setGenerated] = useState<GeneratedProposal[]>([]);
+  const [generated, setGenerated] = useState<GeneratedProposal[]>(() =>
+    withoutPdf(readProposalNameSnapshot() as GeneratedProposal[]),
+  );
+  const [openedPdf, setOpenedPdf] = useState<{ id: string; pdfDataUrl: string } | null>(null);
+  const [loadingPdf, setLoadingPdf] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [query, setQuery] = useState('');
   const gridRef = useRef<HTMLDivElement>(null);
+  const openToken = useRef(0);
+
+  const closePreview = useCallback(() => {
+    openToken.current += 1;
+    setActiveId(null);
+    setLoadingPdf(false);
+    setOpenedPdf(null);
+  }, []);
+
+  const openProposal = useCallback(async (id: string) => {
+    const token = ++openToken.current;
+    setActiveId(id);
+    setShareOpen(false);
+    setLoadingPdf(true);
+    setOpenedPdf(null);
+    try {
+      const row = await getProposal(id);
+      if (token !== openToken.current) return;
+      if (!row?.pdfDataUrl) {
+        setActiveId(null);
+        toastError({
+          key: 'proposal-open',
+          title: 'Could not open proposal',
+          description: 'That document is no longer on this device.',
+        });
+        return;
+      }
+      setOpenedPdf({ id: row.id, pdfDataUrl: row.pdfDataUrl });
+      setGenerated((prev) => {
+        const name = { ...row, pdfDataUrl: '' };
+        if (prev.some((item) => item.id === row.id)) {
+          return prev.map((item) => (item.id === row.id ? { ...item, ...name } : item));
+        }
+        return [name, ...prev];
+      });
+    } catch (err) {
+      if (token !== openToken.current) return;
+      toastError({
+        key: 'proposal-open',
+        title: 'Could not open proposal',
+        err,
+      });
+    } finally {
+      if (token === openToken.current) setLoadingPdf(false);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
+    const showNames = () => {
+      if (cancelled) return;
+      setGenerated(withoutPdf(readProposalNameSnapshot() as GeneratedProposal[]));
+    };
     const refresh = () => {
-      loadProposals()
-        .then((rows) => {
-          if (!cancelled) setGenerated(rows);
+      showNames();
+      void cloudListProposals()
+        .then((metas) => {
+          if (cancelled || !metas.length) return;
+          mergeProposalNames(metas);
+          showNames();
         })
+        .catch(() => {
+          /* names already on screen stay; the PDF is loaded on click */
+        });
+      loadProposals()
+        .then(() => showNames())
         .catch((err) => {
-          if (!cancelled) {
-            setGenerated([]);
-            toastError({
-              key: 'proposals-load',
-              title: 'Could not load proposals',
-              err,
-            });
-          }
+          if (cancelled) return;
+          showNames();
+          toastError({
+            key: 'proposals-load',
+            title: 'Could not load proposals',
+            err,
+          });
         });
     };
     refresh();
-    const deepId = new URLSearchParams(window.location.search).get('id');
-    if (deepId) {
-      void getProposal(deepId).then((row) => {
-        if (cancelled || !row) return;
-        setGenerated((prev) => {
-          if (prev.some((p) => p.id === row.id)) {
-            return prev.map((p) => (p.id === row.id ? { ...p, ...row } : p));
-          }
-          return [row, ...prev];
-        });
-      });
-    }
+    // Strict Mode clears the first timer, so the flag is only consumed once the effect stays mounted.
+    const timer = window.setTimeout(() => {
+      const freshId = consumeProposalJustGenerated();
+      const linkedId = new URLSearchParams(window.location.search).get('id');
+      const openId = freshId || linkedId;
+      if (openId) void openProposal(openId);
+    }, 0);
     void requestWorkspaceSync('deep-link', {
       path: '/proposal-doc',
       search: window.location.search,
@@ -147,28 +217,10 @@ export function ProposalDoc() {
     const unsubscribe = subscribeProposals(refresh);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
       unsubscribe();
     };
-  }, []);
-
-  // Auto-select and open the newest generated proposal the moment it lands here
-  // (e.g. arriving fresh from the Forms wizard).
-  const generatedIds = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const newest = generated[0];
-    if (newest && !generatedIds.current.has(newest.id)) {
-      generatedIds.current.add(newest.id);
-      if (generatedIds.current.size === generated.length) return; // first load, don't auto-open
-      setActiveId(newest.id);
-    } else {
-      generated.forEach((p) => generatedIds.current.add(p.id));
-    }
-  }, [generated]);
-
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('id');
-    if (id) setActiveId(id);
-  }, [generated]);
+  }, [openProposal]);
 
   const generatedFiles = generated.filter((p) => !isLegacyEventVesselProposal(p)).map(proposalToFile);
   const q = query.trim().toLowerCase();
@@ -188,7 +240,13 @@ export function ProposalDoc() {
   const allFilesWithGenerated: ProposalFile[] = generatedFiles;
 
   // One card per PDF document (one proposal per lead) — never one card per page.
-  const active = allFilesWithGenerated.find((f) => f.id === activeId) ?? null;
+  const activeFile = allFilesWithGenerated.find((f) => f.id === activeId) ?? null;
+  const active = activeFile
+    ? {
+        ...activeFile,
+        pdfDataUrl: openedPdf?.id === activeFile.id ? openedPdf.pdfDataUrl : undefined,
+      }
+    : null;
 
   // Chrome's PDF viewer won't reliably render a data: URL inside an <iframe src>
   // (it renders blank), but it renders a blob: object URL correctly. Convert once
@@ -275,7 +333,7 @@ export function ProposalDoc() {
     if (!ok) return;
     const deleted = await deleteProposal(active.id);
     if (deleted) {
-      setActiveId(null);
+      closePreview();
     } else {
       toastError({
         key: 'proposal-delete',
@@ -418,7 +476,7 @@ export function ProposalDoc() {
                 files.map((file) => (
                   <button
                     key={file.id}
-                    onClick={() => setActiveId(file.id)}
+                    onClick={() => void openProposal(file.id)}
                     className={`flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-left transition-colors ${
                       file.id === activeId ? 'bg-[#FFF1F0] ring-1 ring-[#FF5A45]/40' : 'hover:bg-black/3'
                     }`}
@@ -468,7 +526,7 @@ export function ProposalDoc() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            onClick={() => setActiveId(null)}
+            onClick={closePreview}
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm"
           >
             <motion.div
@@ -495,7 +553,7 @@ export function ProposalDoc() {
                   >
                     <Download className="h-4 w-4" />
                   </button>
-                  <button onClick={() => setActiveId(null)} className="flex h-9 w-9 items-center justify-center rounded-full text-black/35 hover:bg-black/5 hover:text-black transition-colors" aria-label="Close preview">
+                  <button onClick={closePreview} className="flex h-9 w-9 items-center justify-center rounded-full text-black/35 hover:bg-black/5 hover:text-black transition-colors" aria-label="Close preview">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -512,9 +570,13 @@ export function ProposalDoc() {
                     />
                   ) : (
                     <div className="flex h-[300px] w-full flex-col items-center justify-center gap-2 rounded-[8px] bg-white text-center text-[12.5px] text-black/50 shadow">
-                      <p>Preview unavailable — download the PDF to view it.</p>
+                      <p>{loadingPdf ? 'Loading proposal…' : 'Preview unavailable — download the PDF to view it.'}</p>
                     </div>
                   )
+                ) : active.kind === 'generated' ? (
+                  <div className="flex h-[300px] w-full flex-col items-center justify-center gap-2 rounded-[8px] bg-white text-center text-[12.5px] text-black/50 shadow">
+                    <p>{loadingPdf ? 'Loading proposal…' : 'This proposal has no PDF saved on this device.'}</p>
+                  </div>
                 ) : active.kind === 'multipage' && active.pageNums?.length ? (
                   <div className="mx-auto flex max-w-[720px] flex-col gap-4">
                     {active.pageNums.map((n) => (
