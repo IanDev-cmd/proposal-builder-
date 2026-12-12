@@ -446,6 +446,7 @@ export function Forms() {
   const [step6Sharing, setStep6Sharing] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(true);
   const [draftReady, setDraftReady] = useState(false);
+  const [eventCorePage, setEventCorePage] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -455,7 +456,7 @@ export function Forms() {
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [step]);
+  }, [step, eventCorePage]);
 
   useEffect(() => {
     if (step === 3) setIsNotesOpen(true);
@@ -1193,103 +1194,79 @@ export function Forms() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftReady]);
 
+  const eventCoreSheetPage = Boolean(
+    data.budget ||
+      (quoteLead &&
+        (quoteLead.preparedBy || quoteLead.market || quoteLead.yearOfEvent || quoteLead.bestTimeToCall)),
+  );
+  const eventCorePageCount = eventCoreSheetPage ? 4 : 3;
+  const stepTitle = STEPS.find((item) => item.n === step)?.label ?? '';
+
+  const advance = () => {
+    setErrorMessage('');
+    if (step === 1 && eventCorePage < eventCorePageCount - 1) {
+      setEventCorePage((page) => page + 1);
+      return;
+    }
+    goForward();
+  };
+
+  const retreat = () => {
+    if (step === 1 && eventCorePage > 0) {
+      setEventCorePage((page) => page - 1);
+      return;
+    }
+    if (step === 2) setEventCorePage(eventCorePageCount - 1);
+    goBack();
+  };
+
   const pageVariants = {
     initial: { opacity: 0, x: 24 },
     animate: { opacity: 1, x: 0 },
     exit: { opacity: 0, x: -24 },
   };
 
+  const leadCompany = quoteLead?.company && quoteLead.company !== '—' ? quoteLead.company : '';
+  const leadWhen = [quoteLead?.eventDateDisplay, quoteLead?.fullEventDate].find(
+    (value) => value && value !== '—',
+  );
+
   return (
     <div className="flex bg-white" style={{ minHeight: 'calc(100vh - 4rem)' }}>
-      {/* ── Left: mint sidebar — logo, heading, numbered steps (DNB layout) ── */}
-      <aside className="sticky top-16 flex h-[calc(100vh-4rem)] w-[300px] shrink-0 flex-col bg-[#FFF1F0] px-9 py-10">
-        <div className="mb-10 flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#FF5A45] text-[13px] font-bold text-white">
-            N
-          </span>
-          <span className="text-[15px] font-bold tracking-tight text-[#101a15]">Nexus</span>
-        </div>
-
-        <h1 className="mb-4 text-[24px] font-bold tracking-tight text-[#101a15]">Quote Builder</h1>
-
-        {/* Lead tag — shows who this quote is being built for, when the
-            wizard was opened via a lead's "Build a Quote" button. */}
-        {quoteLead && (
-          <div className="mb-6 flex items-center gap-2.5 rounded-[10px] border border-[#FF5A45]/25 bg-white px-3 py-2.5 shadow-sm">
+      {quoteLead ? (
+        <aside className="sticky top-16 flex h-[calc(100vh-4rem)] w-[280px] shrink-0 items-center justify-center bg-[#FFF1F0] px-5">
+          <div className="flex w-full items-center gap-3 rounded-[16px] border border-[#FF5A45]/15 bg-white px-3.5 py-3.5 shadow-sm">
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white"
               style={{ backgroundColor: quoteLead.color || '#FF5A45' }}
             >
-              {quoteLead.initials || <UserRound className="h-3.5 w-3.5" />}
+              {quoteLead.initials || <UserRound className="h-4 w-4" />}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#FF5A45]">
-                Quote for
-              </p>
-              <p className="truncate text-[12.5px] font-semibold text-[#101a15]" title={quoteLead.name}>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FF5A45]">Quote for</p>
+              <p className="truncate text-[15px] font-bold leading-tight text-[#101a15]" title={quoteLead.name}>
                 {quoteLead.name}
               </p>
-              <p className="truncate text-[10.5px] text-[#8fa89a]" title={quoteLead.company}>
-                {quoteLead.company}
-              </p>
-              {(quoteLead.preparedBy || quoteLead.eventDateDisplay) && (
-                <p className="truncate text-[10px] text-[#8fa89a]">
-                  {[quoteLead.preparedBy && `REP ${quoteLead.preparedBy}`, quoteLead.eventDateDisplay]
-                    .filter(Boolean)
-                    .join(' · ')}
+              {leadCompany ? (
+                <p className="truncate text-[12.5px] text-[#8fa89a]" title={leadCompany}>
+                  {leadCompany}
                 </p>
-              )}
+              ) : null}
+              {leadWhen ? <p className="truncate text-[12px] text-[#8fa89a]">{leadWhen}</p> : null}
             </div>
           </div>
-        )}
-
-        <nav className="flex flex-col gap-1">
-          {STEPS.map(({ n, label }) => {
-            const active = step === n;
-            const done = step > n;
-            return (
-              <button
-                key={n}
-                onClick={() => goTo(n)}
-                data-testid={`step-tab-${n}`}
-                className="flex items-center gap-3 rounded-[10px] px-2 py-2.5 text-left transition-colors hover:bg-white/60"
-              >
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-colors ${
-                    active
-                      ? 'bg-[#FF5A45] text-white'
-                      : done
-                      ? 'bg-[#FF5A45] text-white'
-                      : 'border-2 border-[#c3d9cb] text-[#8fa89a]'
-                  }`}
-                >
-                  {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : n}
-                </span>
-                <span
-                  className={`text-[14px] transition-colors ${
-                    active ? 'font-bold text-[#101a15]' : done ? 'font-medium text-[#E22A12]' : 'text-[#8fa89a]'
-                  }`}
-                >
-                  {label}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="mt-auto text-[11px] leading-relaxed text-[#8fa89a]">
-          Step {step} of {STEPS.length} · Your details save automatically
-        </div>
-      </aside>
+        </aside>
+      ) : null}
 
       {/* ── Center: form content ── */}
       <main ref={mainRef} data-page-scroll className="min-w-0 flex-1 overflow-y-auto bg-white">
-        <div className="mx-auto max-w-[640px] px-12 py-14">
+        <div className={`mx-auto py-10 ${step === 4 ? 'max-w-[860px] px-8' : 'max-w-[640px] px-12'}`}>
+          <h1 className="mb-8 text-[28px] font-bold tracking-tight text-[#101a15]">{stepTitle}</h1>
           <AnimatePresence mode="wait" initial={false}>
 
-            {/* STEP 1 — Event Core */}
-            {step === 1 && (
-              <motion.div key="step1" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }}>
+            {/* STEP 1 — Event Core, page 1: source and vessel */}
+            {step === 1 && eventCorePage === 0 && (
+              <motion.div key="step1-details" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }}>
                 <p className={sectionLabelCls}>Your Event Details</p>
                 {hasSheetPrefill ? (
                   <p className="mb-4 rounded-[10px] border border-blue-200 bg-blue-50/80 px-4 py-2.5 text-[12px] text-blue-900">
@@ -1353,7 +1330,12 @@ export function Forms() {
                     {...dropdownProps('eventType')}
                   />
                 </div>
+              </motion.div>
+            )}
 
+            {/* STEP 1 — Event Core, page 2: quote inputs */}
+            {step === 1 && eventCorePage === 1 && (
+              <motion.div key="step1-inputs" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }}>
                 <p className={sectionLabelCls}>Quote Builder inputs</p>
                 <div className="mb-7 grid grid-cols-2 gap-5">
                   <div>
@@ -1467,7 +1449,12 @@ export function Forms() {
                     className={`${fieldCls('keyItems')} text-gray-800`}
                   />
                 </div>
+              </motion.div>
+            )}
 
+            {/* STEP 1 — Event Core, page 3: date */}
+            {step === 1 && eventCorePage === 2 && (
+              <motion.div key="step1-date" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }}>
                 <p className={sectionLabelCls}>Event Date</p>
                 <div className="mb-4">
                   <label className={fieldLabelCls}>
@@ -1549,7 +1536,12 @@ export function Forms() {
                     </button>
                   </div>
                 </div>
+              </motion.div>
+            )}
 
+            {/* STEP 1 — Event Core, page 4: enquiry sheet details, only when the lead has them */}
+            {step === 1 && eventCorePage === 3 && eventCoreSheetPage && (
+              <motion.div key="step1-sheet" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }}>
                 {data.budget ? (
                   <div className="mb-7">
                     <p className={sectionLabelCls}>Budget (from Enquiry)</p>
@@ -1702,27 +1694,6 @@ export function Forms() {
                 exit="exit"
                 transition={{ duration: 0.25 }}
               >
-                <p className={sectionLabelCls}>Cost Lines (Quote Builder 2026)</p>
-                <div className="mb-4 sticky top-0 z-[1] rounded-[10px] border border-[#FF5A45]/25 bg-[#FFF1F0] px-4 py-3 shadow-sm">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#E22A12]">
-                    Key items
-                  </p>
-                  <p className="mt-1 text-[13px] font-semibold leading-snug text-gray-800" data-testid="cost-lines-key-items">
-                    {displayQuoteKeyItems(data) || 'No key items yet — add notes on Event Core or keep referring to the lead sheet.'}
-                  </p>
-                  {!data.keyItems?.trim() ? (
-                    <button
-                      type="button"
-                      onClick={() => setStep(1)}
-                      className="mt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FF5A45] hover:underline"
-                    >
-                      Edit on Event Details
-                    </button>
-                  ) : null}
-                </div>
-                <p className="mb-4 text-[12px] text-gray-500">
-                  Tick YES lines for Sections 1–13. Catering menus start off except the delivery charge — select the menu manually. Background music and own-food surcharge start on; Section 11 staff starts off.
-                </p>
                 <QuoteCostLines
                   data={financeInput}
                   selectedLineIds={data.selectedLineIds}
@@ -2507,9 +2478,9 @@ export function Forms() {
           {/* ── Navigation (Cost Approval actions live on the three Step 6 buttons) ── */}
           {step !== 6 ? (
           <div className="mt-11 flex items-center justify-between gap-3">
-            {step > 1 ? (
+            {step > 1 || eventCorePage > 0 ? (
               <button
-                onClick={goBack}
+                onClick={retreat}
                 className="text-[13px] font-semibold text-gray-400 transition-colors hover:text-gray-700"
               >
                 Back
@@ -2519,10 +2490,7 @@ export function Forms() {
             )}
             {step < LAST_CONTENT_STEP ? (
               <button
-                onClick={() => {
-                  setErrorMessage('');
-                  goForward();
-                }}
+                onClick={advance}
                 className="flex items-center gap-2 rounded-full bg-[#FF5A45] px-8 py-3.5 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-[#F4412A]"
                 data-testid="btn-next"
               >
