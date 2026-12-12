@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import {
   AlertCircle,
+  Check,
   ChevronDown,
   LayoutGrid,
   ListOrdered,
@@ -592,9 +593,6 @@ export function Feedback() {
     <div className="min-h-[calc(100vh-4rem)] bg-[#f6f7f9] px-4 py-12" data-testid="feedback-page">
       <div className="mx-auto flex w-full max-w-[640px] flex-col items-center">
         <h1 className="text-center text-[48px] font-black leading-none tracking-tight text-[#101a15]">FEEDBACK</h1>
-        <p className="mt-3 max-w-[36rem] text-center text-[18px] leading-snug text-[#101a15]/60">
-          When Nexus does not work as expected, or a change should be made.
-        </p>
 
         <div className="mt-8 w-full max-w-[440px] rounded-[28px] border border-black/[0.06] bg-white px-7 py-7 shadow-[0_24px_60px_-28px_rgba(16,26,21,0.45)]">
           {sent ? (
@@ -650,10 +648,18 @@ export function Feedback() {
                           setForm((current) => ({ ...current, about: value }));
                           setErrors((current) => ({ ...current, about: undefined }));
                         }}
-                        className={`h-[52px] rounded-full px-4 text-[13px] font-semibold transition-colors ${
+                        className={`flex h-[52px] items-center justify-center gap-2.5 rounded-full px-4 text-[13px] font-semibold transition-colors ${
                           selected ? 'bg-[#FF5A45] text-white' : 'bg-[#f3f4f6] text-[#101a15] hover:bg-[#eceef1]'
                         }`}
                       >
+                        <span
+                          aria-hidden
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border ${
+                            selected ? 'border-white bg-white text-[#FF5A45]' : 'border-black/30 bg-white'
+                          }`}
+                        >
+                          {selected ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                        </span>
                         {label}
                       </button>
                     );
@@ -810,10 +816,6 @@ export function Feedback() {
             </form>
           )}
         </div>
-
-        <p className="mt-4 text-center text-[12px] text-[#8fa89a]">
-          Ian gets this by email at iank.njenga@gmail.com.
-        </p>
       </div>
     </div>
   );
