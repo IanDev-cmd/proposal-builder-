@@ -120,7 +120,7 @@ function route_(req) {
     if (req._emptyBody || req._method === 'POST') {
       return failure_('LeadDataFetch', 'empty or non-JSON request body', 400);
     }
-    return { ok: true, service: 'NexusApi', actions: ['health', 'LeadDataFetch', 'CostRatesFetch', 'FeedbackMail'] };
+    return { ok: true, service: 'NexusApi', actions: ['health', 'LeadDataFetch', 'CostRatesFetch'] };
   }
   if (action === 'health') {
     return { ok: true, service: 'NexusApi' };
@@ -128,95 +128,10 @@ function route_(req) {
   try {
     if (action === 'LeadDataFetch') return handleLeadDataFetch_(req);
     if (action === 'CostRatesFetch') return handleCostRatesFetch_(req);
-    if (action === 'FeedbackMail') return handleFeedbackMail_(req);
     return failure_('NexusApi', 'Unknown action: ' + action, 404);
   } catch (err) {
     return failure_(action || 'NexusApi', String(err && err.message ? err.message : err), 500);
   }
-}
-
-function clipFeedback_(value, max) {
-  var text = String(value == null ? '' : value).replace(/\r\n/g, '\n').trim();
-  if (text.length <= max) return text;
-  return text.slice(0, max);
-}
-
-/** Email Ian. Recipient is fixed. Any to, cc, or bcc on the request is ignored. */
-function handleFeedbackMail_(req) {
-  var about = String(req.about || '').trim();
-  if (about !== 'bug' && about !== 'change') {
-    return failure_('FeedbackMail', 'Say whether Nexus did not work, or a change should be made.', 400);
-  }
-  var page = clipFeedback_(req.pageLabel, 120);
-  var field = clipFeedback_(req.fieldLabel, 240);
-  var exact = clipFeedback_(req.exactChange, 500);
-  if (!page || !field || !exact) {
-    return failure_('FeedbackMail', 'Page, field, and exact change are required.', 400);
-  }
-  var words = clipFeedback_(req.words, 4000);
-  var step = clipFeedback_(req.stepLabel, 80);
-  var aboutLabel = about === 'bug'
-    ? 'Nexus did not work as expected'
-    : 'A change should be made';
-  var subjectKind = about === 'bug' ? 'did not work' : 'change';
-  var subject = 'Nexus feedback — ' + subjectKind + ' — ' + page + ' — ' + field;
-  subject = subject.replace(/[\r\n]+/g, ' ');
-  if (subject.length > 180) subject = subject.slice(0, 177) + '...';
-
-  var lines = ['About: ' + aboutLabel, 'Page: ' + page];
-  if (step) lines.push('Step: ' + step);
-  lines.push('Field: ' + field);
-  lines.push('Exact change: ' + exact);
-  if (words) lines.push('In their own words: ' + words);
-
-  var leadLines = feedbackTagLines_(req.tags, 'lead');
-  var quoteLines = feedbackTagLines_(req.tags, 'quote');
-  var i;
-  if (leadLines.length) {
-    lines.push('Leads:');
-    for (i = 0; i < leadLines.length; i++) lines.push(leadLines[i]);
-  }
-  if (quoteLines.length) {
-    lines.push('Quotes:');
-    for (i = 0; i < quoteLines.length; i++) lines.push(quoteLines[i]);
-  }
-  lines.push('Sent at: ' + (clipFeedback_(req.sentAt, 40) || new Date().toISOString()));
-
-  var body = lines.join('\n');
-  if (body.length > 12000) body = body.slice(0, 12000);
-
-  try {
-    MailApp.sendEmail('iank.njenga@gmail.com', subject, body);
-  } catch (err) {
-    return failure_('FeedbackMail', String(err && err.message ? err.message : err), 500);
-  }
-  return { ok: true };
-}
-
-function feedbackTagLines_(tags, kind) {
-  var out = [];
-  if (!tags || !tags.length) return out;
-  var i;
-  for (i = 0; i < tags.length && out.length < 20; i++) {
-    var tag = tags[i];
-    if (!tag || String(tag.kind || '') !== kind) continue;
-    var name = clipFeedback_(tag.name, 160);
-    var company = clipFeedback_(tag.company, 160);
-    var reference = clipFeedback_(tag.referenceNumber, 80);
-    var id = clipFeedback_(tag.id, 80);
-    var bits = [];
-    if (kind === 'lead') {
-      if (name) bits.push(name);
-      if (company) bits.push(company);
-      if (reference) bits.push(reference);
-    } else {
-      if (name) bits.push(name);
-      if (reference) bits.push(reference);
-      if (id) bits.push(id);
-    }
-    if (bits.length) out.push('- ' + bits.join(' · '));
-  }
-  return out;
 }
 
 function failure_(source, reason, httpStatus) {
