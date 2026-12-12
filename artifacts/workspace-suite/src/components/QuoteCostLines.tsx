@@ -17,6 +17,8 @@ type Props = {
   bespokeLines: BespokeLine[];
   prefilledLineIds?: Set<string>;
   prefilledBespoke?: boolean;
+  activeIndex: number;
+  onActiveIndex: (index: number) => void;
   onToggleLine: (id: string) => void;
   onBespokeChange: (lines: BespokeLine[]) => void;
 };
@@ -27,12 +29,13 @@ export function QuoteCostLines({
   bespokeLines,
   prefilledLineIds,
   prefilledBespoke,
+  activeIndex,
+  onActiveIndex,
   onToggleLine,
   onBespokeChange,
 }: Props) {
   const [amountDraft, setAmountDraft] = useState<Record<string, string>>({});
   const sections = SECTION_META.filter((s) => s.id !== 'contingency');
-  const [activeId, setActiveId] = useState<string>(sections[0]?.id ?? 'vessel');
   const selected = useMemo(() => new Set(selectedLineIds), [selectedLineIds]);
   const calcData = useMemo(
     () => ({ ...data, selectedLineIds, bespokeLines }),
@@ -53,7 +56,7 @@ export function QuoteCostLines({
   }, [breakdown.lines]);
   const missingVessel = !(data.vesselType && data.vesselType[0]);
 
-  const active = sections.find((sec) => sec.id === activeId) ?? sections[0];
+  const active = sections[Math.min(sections.length - 1, Math.max(0, activeIndex))] ?? sections[0];
 
   return (
     <div className="flex flex-col gap-3">
@@ -77,7 +80,7 @@ export function QuoteCostLines({
                 aria-selected={on}
                 aria-label={sec.title}
                 title={sec.title}
-                onClick={() => setActiveId(sec.id)}
+                onClick={() => onActiveIndex(index)}
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-bold transition-colors ${
                   on
                     ? 'bg-[#22C55E] text-white'
@@ -244,6 +247,7 @@ export function QuoteCostLines({
         );
       }) : null}
 
+      {active && active.id === sections[sections.length - 1]?.id ? (
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between rounded-[10px] border border-[#e3e6e4] bg-[#fafafa] px-4 py-3">
           <span className="text-[12px] font-semibold text-gray-700">Cost lines (Sections 1–6, 8–13)</span>
@@ -276,6 +280,7 @@ export function QuoteCostLines({
           <span className="text-[14px] font-black text-[#00e676]">£{breakdown.total.toFixed(2)}</span>
         </div>
       </div>
+      ) : null}
     </div>
   );
 }
