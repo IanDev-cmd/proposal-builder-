@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'wouter';
-import { Home, Users, ClipboardList, Bookmark, FileText, Settings } from 'lucide-react';
+import { Home, Users, ClipboardList, Bookmark, FileText, MessageSquare, Settings } from 'lucide-react';
 import { HOME_PATH, isHomeDashboardPath } from '@/lib/homeLanding';
 import { isSavedQuoteReviewPath } from '@/lib/savedQuotesStore';
 import { emitFreshQuoteBuilder } from '@/lib/quoteBuilderSession';
@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: '/quote-builder', label: 'Quote Builder', icon: ClipboardList  },
   { href: '/saved-quotes',  label: 'Saved Quotes',  icon: Bookmark       },
   { href: '/proposal-doc',  label: 'Proposal Doc',  icon: FileText       },
+  { href: '/feedback',      label: 'Feedback',      icon: MessageSquare  },
 ] as const;
 
 export function AppNav() {
