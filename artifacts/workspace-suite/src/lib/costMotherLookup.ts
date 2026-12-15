@@ -74,12 +74,27 @@ function activeBundle(): CostMotherBundle {
   return { ...liveOverlay, margins: liveMargins };
 }
 
-/** Bundled snapshot + live overlay (live wins per label/key when > 0; bundled fills gaps). */
+function liveLabelSet_(): Set<string> {
+  const labels = new Set<string>();
+  for (const item of liveOverlay?.items || []) {
+    labels.add(normalizeLabel(item.label));
+  }
+  return labels;
+}
+
+function liveHasLabel_(label: string): boolean {
+  if (!liveOverlay) return false;
+  return liveLabelSet_().has(normalizeLabel(resolveSheetLabel(label)));
+}
+
+/** Bundled rates fill gaps only for labels the live catalog still has. */
 function getIndex(): RateIndex {
   const src = liveOverlay ? 'merged' : 'bundled';
   if (!indexCache || indexSource !== src) {
     indexCache = new Map();
+    const liveLabels = liveOverlay ? liveLabelSet_() : null;
     for (const [label, map] of getBundledIndex()) {
+      if (liveLabels && !liveLabels.has(normalizeLabel(label))) continue;
       indexCache.set(label, new Map(map));
     }
     if (liveOverlay) {
@@ -238,7 +253,8 @@ function lookupInMap(
 /**
  * Look up unit cost for a Cost Mother line under vessel/period/day/group.
  * Falls back across nearby weekly/group keys when exact match missing or zero.
- * Live overlay zeros never block the bundled snapshot.
+ * A live catalog is the list of labels. Bundled rates fill missing keys only
+ * for labels that catalog still has. A renamed-away label does not keep its old price.
  */
 export function lookupUnitRate(
   label: string,
@@ -246,7 +262,7 @@ export function lookupUnitRate(
 ): { rate: number | null; keyUsed: string | null; note?: string } {
   const primary = lookupInMap(findRateMap(label), label, parts);
   if (primary.rate != null && primary.rate > 0) return primary;
-  if (!liveOverlay) return primary;
+  if (!liveOverlay || !liveHasLabel_(label)) return primary;
 
   const bundled = lookupInMap(findRateMap(label, getBundledIndex()), label, parts);
   if (bundled.rate != null && bundled.rate > 0) {

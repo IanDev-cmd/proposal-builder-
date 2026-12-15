@@ -383,28 +383,24 @@ export function setLiveCatalogLines(
 }
 
 /**
- * Live Cost Mother order wins when the catalog overlay is present.
- * Bundled metadata (id, defaults, wording, staffBuffer, multiplier) is kept;
- * the live label overlays so sheet title renames show immediately.
+ * Live Cost Mother rows are the catalogue once a catalog overlay is present.
+ * An exact alias keeps bundled id, defaults, wording, staffBuffer, and multiplier.
+ * The live label and live section replace the bundled ones, so a rename drops the old card.
+ * With no live catalog, the bundled taxonomy list is the fallback.
  */
 export function getQuoteLines(): CatalogLine[] {
   const bundled = QUOTE_LINES.filter((l) => !isNonCostEventVariable(l.label));
   if (!liveCatalogLines?.length) return bundled;
 
-  const used = new Set<string>();
   const ordered: CatalogLine[] = [];
   for (const live of liveCatalogLines) {
     if (isNonCostEventVariable(live.label)) continue;
     const match = matchBundledLine(live.label);
     if (match) {
-      used.add(match.id);
-      ordered.push({ ...match, label: live.label });
+      ordered.push({ ...match, label: live.label, section: live.section });
     } else {
       ordered.push(live);
     }
-  }
-  for (const line of bundled) {
-    if (!used.has(line.id)) ordered.push(line);
   }
   return ordered;
 }

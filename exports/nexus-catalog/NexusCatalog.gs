@@ -9,22 +9,23 @@
  * 3. Authorize SpreadsheetApp + ScriptApp.
  *
  * Triggers installed by installNexusTriggers / onOpen:
- *   - onInstallableEdit  (any cell edit, any tab)
- *   - onSpreadsheetChange (row/column/tab/sheet insert, delete, rename, grid)
- *   - buildNexusCatalog   every 1 minute (safety net)
+ *   - onInstallableEdit  (Cost Mother and extras rebuild the catalog; enquiry assigns WE.N)
+ *   - onSpreadsheetChange (column/tab/grid changes rebuild; row inserts do not)
+ *   - buildNexusCatalog   every 10 minutes (safety net)
  *   - assignReferencesTimed every 1 minute (implemented in References.gs)
  *
- * Any workbook change rebuilds "_Nexus Catalog" so CostRatesFetch / LeadDataFetch
- * return current Cost Mother labels, rates, and enquiry rows. Nexus polls that
- * catalog every 30s and stores the last-good copy as the UX fallback.
+ * A Cost Mother or extras edit rebuilds "_Nexus Catalog" immediately.
+ * Enquiry edits only assign WE.N references. They do not rewrite the catalog,
+ * so Make.com can append lead rows without hitting the Sheets rate limit.
+ * NexusApi.gs CostRatesFetch reads the catalog and rebuilds it only when the
+ * tab is missing or empty.
  *
- * Writes tab "_Nexus Catalog". NexusApi.gs CostRatesFetch reads that tab, and
- * rebuilds it first when the catalog is missing or stale.
+ * Writes tab "_Nexus Catalog".
  * Extras.gs appends margin / cutlery_ratio / staff_ratio rows.
  *
  * WE.N references live in References.gs. Do not define assignReferencesTimed
  * or handleLeadAgentReference here — duplicate names fail the project.
- * Triggers and pushWorkbookToNexus_ keep calling them by name.
+ * The enquiry edit handler and the 1-minute trigger call them by name.
  */
 
 var CATALOG_TAB = '_Nexus Catalog';
@@ -32,7 +33,7 @@ var COST_MOTHER_RE = /cost mother/i;
 var ENQUIRY_RE = /enquiry.*lead/i;
 var NEXUS_WB_ID = '1STCEp_UgqH1qoDskFj2rvb8xA9hCdXgntOPPWmCzV6o';
 var CATALOG_BUILD_LOCK_KEY = 'nexus_building_catalog';
-var CATALOG_STALE_MS = 90 * 1000;
+var CATALOG_CLOCK_MINUTES = 10;
 
 function nexusWorkbook_() {
   var id = (typeof NEXUS_WORKBOOK_ID !== 'undefined' && NEXUS_WORKBOOK_ID)
@@ -81,6 +82,22 @@ function installNexusTriggers() {
   ensureNexusTriggers_(true);
 }
 
+function catalogClockReady_() {
+  try {
+    return PropertiesService.getScriptProperties().getProperty('nexus_catalog_clock_minutes') === String(CATALOG_CLOCK_MINUTES);
+  } catch (err) {
+    return false;
+  }
+}
+
+function markCatalogClock_() {
+  try {
+    PropertiesService.getScriptProperties().setProperty('nexus_catalog_clock_minutes', String(CATALOG_CLOCK_MINUTES));
+  } catch (err) {
+    /* property write is optional; the trigger itself is what matters */
+  }
+}
+
 function ensureNexusTriggers_(forceRecreate) {
   var ss = SpreadsheetApp.getActiveSpreadsheet() || nexusWorkbook_();
   var want = {
@@ -89,13 +106,14 @@ function ensureNexusTriggers_(forceRecreate) {
     buildNexusCatalog: ScriptApp.EventType.CLOCK,
     assignReferencesTimed: ScriptApp.EventType.CLOCK,
   };
+  var clockReady = catalogClockReady_();
   var have = {};
   var triggers = ScriptApp.getProjectTriggers();
   for (var i = 0; i < triggers.length; i++) {
     var t = triggers[i];
     var h = t.getHandlerFunction();
     if (!want[h]) continue;
-    if (forceRecreate) {
+    if (forceRecreate || (h === 'buildNexusCatalog' && !clockReady)) {
       ScriptApp.deleteTrigger(t);
       continue;
     }
@@ -112,7 +130,8 @@ function ensureNexusTriggers_(forceRecreate) {
     ScriptApp.newTrigger('onSpreadsheetChange').forSpreadsheet(ss).onChange().create();
   }
   if (!have.buildNexusCatalog) {
-    ScriptApp.newTrigger('buildNexusCatalog').timeBased().everyMinutes(1).create();
+    ScriptApp.newTrigger('buildNexusCatalog').timeBased().everyMinutes(CATALOG_CLOCK_MINUTES).create();
+    markCatalogClock_();
   }
   if (!have.assignReferencesTimed) {
     ScriptApp.newTrigger('assignReferencesTimed').timeBased().everyMinutes(1).create();
@@ -142,62 +161,61 @@ function buildNexusCatalog() {
   }
 }
 
-/** Rebuild if the catalog tab is missing, empty, or older than CATALOG_STALE_MS. */
+/** Rebuild only when the catalog tab is missing or empty. A populated tab is served as-is. */
 function ensureNexusCatalogFresh_() {
   if (isCatalogBuilding_()) return;
   var ss = nexusWorkbook_();
   var tab = ss.getSheetByName(CATALOG_TAB);
-  if (!tab || tab.getLastRow() < 2) {
-    buildNexusCatalog();
-    return;
-  }
-  var builtAt = '';
-  try {
-    var values = tab.getRange(1, 1, Math.min(8, tab.getLastRow()), 6).getValues();
-    for (var r = 0; r < values.length; r++) {
-      if (String(values[r][0] || '').toLowerCase() === 'meta' &&
-          /catalog_built_at/i.test(String(values[r][1] || ''))) {
-        builtAt = String(values[r][5] || values[r][4] || '').trim();
-        break;
-      }
-    }
-  } catch (err) {
-    builtAt = '';
-  }
-  var ts = builtAt ? new Date(builtAt).getTime() : 0;
-  if (!ts || !isFinite(ts) || (Date.now() - ts) > CATALOG_STALE_MS) {
-    buildNexusCatalog();
-  }
+  if (!tab || tab.getLastRow() < 2) buildNexusCatalog();
+}
+
+function catalogSourceSheet_(name) {
+  if (COST_MOTHER_RE.test(name)) return true;
+  return typeof isCatalogExtrasSheet_ === 'function' && isCatalogExtrasSheet_(name);
 }
 
 function onInstallableEdit(e) {
   ensureNexusTriggers_();
   if (isCatalogBuilding_()) return;
-  if (!e || !e.range) {
-    pushWorkbookToNexus_();
-    return;
-  }
+  if (!e || !e.range) return;
   var sheet = e.range.getSheet();
   var name = sheet.getName();
   if (name === CATALOG_TAB) return;
   if (ENQUIRY_RE.test(name)) {
     handleLeadAgentReference(sheet);
+    return;
   }
-  pushWorkbookToNexus_();
+  if (catalogSourceSheet_(name)) buildNexusCatalog();
 }
 
 /**
- * Rows, columns, tabs, sheets, grids — anything structural in the workbook.
- * FORMAT-only changes are skipped so catalog writes do not loop.
+ * Column, tab, and grid changes rebuild the catalog.
+ * EDIT, INSERT_ROW, and REMOVE_ROW are skipped: those are cell edits and
+ * Make.com appending enquiry rows. Rebuilding the catalog on them rate-limits Sheets.
  */
 function onSpreadsheetChange(e) {
   ensureNexusTriggers_();
   if (isCatalogBuilding_()) return;
   var changeType = String((e && e.changeType) || '').toUpperCase();
-  if (changeType === 'FORMAT') return;
-  pushWorkbookToNexus_();
+  if (
+    !changeType ||
+    changeType === 'FORMAT' ||
+    changeType === 'EDIT' ||
+    changeType === 'INSERT_ROW' ||
+    changeType === 'REMOVE_ROW'
+  ) return;
+  if (
+    changeType === 'INSERT_COLUMN' ||
+    changeType === 'REMOVE_COLUMN' ||
+    changeType === 'INSERT_GRID' ||
+    changeType === 'REMOVE_GRID' ||
+    changeType === 'OTHER'
+  ) {
+    buildNexusCatalog();
+  }
 }
 
+/** Manual full sync. Edit handlers do not call this for enquiry rows. */
 function pushWorkbookToNexus_() {
   assignReferencesTimed();
   buildNexusCatalog();
@@ -291,6 +309,15 @@ function parseCostMother_(sheet) {
   var rates = [];
   var seenLabel = {};
   var section = 'other';
+  var headerMultiplier = '';
+  // "VESSEL:" sits above the weekly/day/group column headers, so it is not in the data rows.
+  for (var h = 0; h < dataStart; h++) {
+    var headerLabel = String(values[h][0] == null ? '' : values[h][0]).trim();
+    var seeded = mapSection_(headerLabel);
+    if (!seeded) continue;
+    section = seeded;
+    headerMultiplier = multiplierFromHeader_(headerLabel);
+  }
 
   for (var i = dataStart; i < values.length; i++) {
     var row = values[i];
@@ -312,13 +339,16 @@ function parseCostMother_(sheet) {
 
     if (numericCount === 0) {
       var mapped = mapSection_(label);
-      if (mapped) section = mapped;
+      if (mapped) {
+        section = mapped;
+        headerMultiplier = multiplierFromHeader_(label);
+      }
       continue;
     }
 
     if (!seenLabel[label]) {
       seenLabel[label] = true;
-      var inferred = inferLine_(label, section);
+      var inferred = inferLine_(label, section, headerMultiplier);
       lines.push({
         label: label,
         section: inferred.section,
@@ -343,22 +373,44 @@ function toNumber_(v) {
 }
 
 function mapSection_(label) {
-  var s = label.toLowerCase();
-  if (/section\s*1|vessel cost|vessel\/venue/i.test(s) && /section/.test(s)) return 'vessel';
-  if (/section\s*2|catering(?!\s*surcharge|\s*equipment)/i.test(s) && /section/.test(s)) return 'catering';
-  if (/surcharge/.test(s) && /section/.test(s)) return 'catering_surcharge';
-  if (/equipment|cutlery/.test(s) && /section/.test(s)) return 'catering_equipment';
-  if (/beverage|drink/.test(s) && /section/.test(s)) return 'beverages';
-  if (/entertain|experience/.test(s) && /section/.test(s)) return 'entertainment';
-  if (/bespoke/.test(s) && /section/.test(s)) return 'bespoke';
-  if (/decor by the table|section\s*9/.test(s)) return 'decor_table';
-  if (/decor/.test(s) && /section/.test(s)) return 'decor';
-  if (/in house|project management/.test(s) && /section/.test(s)) return 'in_house';
-  if (/staff/.test(s) && /section/.test(s)) return 'staff';
-  if (/section\s*12|\bother\b/.test(s) && /section/.test(s)) return 'other';
-  if (/financial/.test(s) && /section/.test(s)) return 'financial';
-  if (/contingency/.test(s) && /section/.test(s)) return 'contingency';
+  var s = String(label || '').toLowerCase();
+  if (/^vessel\b|vessel\s*\/\s*venue|vessel\s*hire|venue\s*hire|vessel\s*cost|section\s*1\b/.test(s)) return 'vessel';
+  if (/catering\s*equipment|\bcutlery\b/.test(s)) return 'catering_equipment';
+  if (/catering\s*surcharge|own\s*food/.test(s)) return 'catering_surcharge';
+  // "ENTERTAINMENT AND OTHER CATERING…" is the entertainment header, not catering.
+  if (/\bentertainment\b|\bexperience\b/.test(s)) return 'entertainment';
+  if (/\bcatering\b/.test(s)) return 'catering';
+  if (/\bbeverages?\b|\bdrinks?\b/.test(s)) return 'beverages';
+  if (/\bbespoke\b/.test(s)) return 'bespoke';
+  if (/decor\s*by\s*the\s*table|section\s*9\b/.test(s)) return 'decor_table';
+  if (/\bdecor\b/.test(s)) return 'decor';
+  // "IN HOUSE STAFF" is the in-house header. "STAFF COSTS" is the staff header.
+  if (/in\s*house|project\s*management/.test(s)) return 'in_house';
+  if (/\bstaff\b/.test(s)) return 'staff';
+  if (/\bfinancial/.test(s)) return 'financial';
+  if (/\bcontingency\b/.test(s)) return 'contingency';
+  if (/\bother\b|section\s*12\b/.test(s)) return 'other';
   return '';
+}
+
+function multiplierFromHeader_(label) {
+  var s = String(label || '').toLowerCase();
+  if (/guest/.test(s) && /hour/.test(s)) return 'guests_hours';
+  if (/x\s*by\s*guest|guest\s*number/.test(s)) return 'guests';
+  if (/staff/.test(s) && /hour/.test(s)) return 'staff_hours';
+  if (/\btables?\b/.test(s)) return 'tables';
+  if (/\bhours?\b/.test(s)) return 'hours';
+  if (/vessel\s*hire|venue\s*hire|vessel\s*\/\s*venue/.test(s)) return 'vessel_hours';
+  return '';
+}
+
+function defaultMultiplierForSection_(section) {
+  if (section === 'vessel') return 'vessel_hours';
+  if (section === 'catering' || section === 'catering_equipment' || section === 'beverages') return 'guests';
+  if (section === 'entertainment' || section === 'decor') return 'hours';
+  if (section === 'decor_table') return 'tables';
+  if (section === 'staff') return 'staff_hours';
+  return 'set';
 }
 
 function catalogueLookup_(label) {
@@ -366,11 +418,20 @@ function catalogueLookup_(label) {
   return null;
 }
 
-/** Section comes from the sheet header. Multiplier comes only from the taxonomy lookup. */
-function inferLine_(label, sectionHint) {
+/**
+ * Section always comes from the sheet header above the row.
+ * A known taxonomy label keeps its own multiplier so one header does not
+ * flatten mixed units (Unlimited Drinks stays guests_hours under a guest header).
+ * A renamed row the taxonomy does not know takes the header phrase, then the section default.
+ */
+function inferLine_(label, sectionHint, headerMultiplier) {
+  var section = sectionHint || 'other';
   var fromTaxonomy = catalogueLookup_(label);
-  if (fromTaxonomy) return fromTaxonomy;
-  return { section: sectionHint || 'other', multiplier: '' };
+  var multiplier = '';
+  if (fromTaxonomy && fromTaxonomy.multiplier) multiplier = fromTaxonomy.multiplier;
+  else if (headerMultiplier) multiplier = headerMultiplier;
+  else multiplier = defaultMultiplierForSection_(section);
+  return { section: section, multiplier: multiplier };
 }
 
 function writeCatalog_(ss, parsed, extras) {
