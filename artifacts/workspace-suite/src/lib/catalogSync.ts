@@ -1,6 +1,6 @@
 /**
  * Live Cost Mother catalog → UX, IndexedDB fallback, Flask workspace share.
- * Last successful fetch is the fallback so bundled git JSON is only first-run.
+ * Last successful fetch is the fallback. The 2026 snapshot is used only before the live catalog loads.
  */
 import { parseCostRatesPayload } from '@/lib/contracts';
 import {

@@ -29,6 +29,23 @@ function tabStatusFromLiveDead(liveDead: string, crmStatus: string): string {
   return ld || s || 'live';
 }
 
+function bestTimeToCallFrom(raw: Record<string, unknown>): string {
+  const direct = aliasFirst(
+    raw,
+    'bestTimeToCall',
+    'Best time to call (if they have specified)',
+    'Best time to call',
+  );
+  if (direct) return direct;
+  for (const [key, value] of Object.entries(raw)) {
+    const name = key.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!name.startsWith('best time to call')) continue;
+    const text = String(value ?? '').trim();
+    if (text) return text;
+  }
+  return '';
+}
+
 function mapRaw(raw: Record<string, unknown>, index: number): Lead {
   const name = aliasFirst(raw, 'name', 'Name') || '—';
   const email = aliasFirst(raw, 'email', 'Main Contact - Email') || '—';
@@ -95,7 +112,7 @@ function mapRaw(raw: Record<string, unknown>, index: number): Lead {
     groupSizeQuote: groupSizeQuote || undefined,
     vessels: aliasFirst(raw, 'vessels', 'What vessel') || undefined,
     market: aliasFirst(raw, 'market', 'Market') || undefined,
-    bestTimeToCall: aliasFirst(raw, 'bestTimeToCall', 'Best time to call') || undefined,
+    bestTimeToCall: bestTimeToCallFrom(raw) || undefined,
     yearOfEvent: aliasFirst(raw, 'yearOfEvent', 'Year of Event') || undefined,
     progressNotes: aliasFirst(raw, 'progressNotes') || undefined,
     quoteWeottCost: raw.quoteWeottCost as number | string | undefined,

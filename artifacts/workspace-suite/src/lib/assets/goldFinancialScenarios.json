@@ -1,7 +1,7 @@
 {
   "WE.18900": {
     "label": "Christmas V4 — Space Made",
-    "goldQuoteWeottCost": 12278.64,
+    "goldQuoteWeottCost": 12504.66,
     "marginPercent": 25,
     "form": {
       "vesselType": [
@@ -114,7 +114,7 @@
   },
   "WE.18759": {
     "label": "Summer V2 — The Outnet",
-    "goldQuoteWeottCost": 8900.1,
+    "goldQuoteWeottCost": 9096.98,
     "marginPercent": 25,
     "form": {
       "vesselType": [
@@ -217,7 +217,7 @@
   },
   "WE.18931": {
     "label": "Team Building V2 — Databarracks",
-    "goldQuoteWeottCost": 18982.51,
+    "goldQuoteWeottCost": 19075.81,
     "marginPercent": 25,
     "form": {
       "vesselType": [
@@ -328,7 +328,7 @@
   },
   "WE.18937": {
     "label": "Wedding Transfer V2 — Caribou",
-    "goldQuoteWeottCost": 10462.17,
+    "goldQuoteWeottCost": 10659.05,
     "marginPercent": 20,
     "form": {
       "vesselType": [

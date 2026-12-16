@@ -17,8 +17,8 @@ afterEach(() => {
 });
 
 describe('Dixie Queen prosecco', () => {
-  it('returns 5.25 and leaves Thames Limo at 5.00', () => {
-    expect(lookupUnitRate('Reception drink - Prosecco', dixieDay).rate).toBe(5.25);
+  it('returns the 2026 prosecco cell', () => {
+    expect(lookupUnitRate('Reception drink - Prosecco', dixieDay).rate).toBe(6.25);
     expect(
       lookupUnitRate('Reception drink - Prosecco', {
         vessel: 'Dixie Queen',
@@ -26,7 +26,7 @@ describe('Dixie Queen prosecco', () => {
         dayPeriod: 'Evening',
         groupBracket: 'Standard',
       }).rate,
-    ).toBe(5.25);
+    ).toBe(6.25);
     expect(
       lookupUnitRate('Reception drink - Prosecco', {
         vessel: 'Thames Limo',
@@ -34,10 +34,10 @@ describe('Dixie Queen prosecco', () => {
         dayPeriod: 'Evening',
         groupBracket: 'Standard',
       }).rate,
-    ).toBe(5);
+    ).toBe(6.25);
   });
 
-  it('prefers a live catalog rate and does not let a live zero wipe 5.25', () => {
+  it('uses a live zero as the price', () => {
     setLiveCostMotherRates({
       items: [
         {
@@ -47,18 +47,18 @@ describe('Dixie Queen prosecco', () => {
         },
       ],
     });
-    expect(lookupUnitRate('Reception drink - Prosecco', dixieDay).rate).toBe(5.25);
+    expect(lookupUnitRate('Reception drink - Prosecco', dixieDay).rate).toBe(0);
 
     setLiveCostMotherRates({
       items: [
         {
           row: 57,
           label: 'Reception drink - Prosecco',
-          rates: { 'Dixie Queen|Mon to Wed|Daytime|Standard': 5.25 },
+          rates: { 'Dixie Queen|Mon to Wed|Daytime|Standard': 6.25 },
         },
       ],
     });
-    expect(lookupUnitRate('Reception drink - Prosecco', dixieDay).rate).toBe(5.25);
+    expect(lookupUnitRate('Reception drink - Prosecco', dixieDay).rate).toBe(6.25);
   });
 });
 

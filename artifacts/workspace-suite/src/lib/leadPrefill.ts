@@ -478,10 +478,18 @@ function inferAgentReferral(lead: QuoteLead, notes: string): boolean {
   return false;
 }
 
+function commissionPercentFromNotes(notes: string): string | null {
+  const written =
+    notes.match(/\b(\d{1,2}(?:\.\d)?)\s*%\s*(?:agent\s+)?commission\b/i) ||
+    notes.match(/\b(?:agent\s+)?commission\s*[:=]?\s*(\d{1,2}(?:\.\d)?)\s*%/i);
+  if (written) return String(parseFloat(written[1]));
+  if (/\bNO COMMISSION\b/i.test(notes)) return '0';
+  return null;
+}
+
 function inferCommissionPercent(agentReferral: boolean, notes: string): string {
   if (!agentReferral) return '0';
-  if (/\bNO COMMISSION\b/i.test(notes)) return '0';
-  return '10';
+  return commissionPercentFromNotes(notes) ?? '10';
 }
 
 function inferMarginPercent(
@@ -699,6 +707,7 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
     }),
     proposalTimingsAuto: true,
     packageWordingNotes: String(init.packageWordingNotes || ''),
+    bestTimeToCall: lead.bestTimeToCall || '',
   } as T;
 
   if (source) prefilledKeys.add('source');
@@ -718,10 +727,14 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
   }
   if (menuType.length) prefilledKeys.add('menuType');
   if (marginPercent) prefilledKeys.add('marginPercent');
+  const discountFromNotes = noteFinance.discountPercent != null && noteFinance.discountPercent > 0;
   if (String((data as { discountPercent?: string }).discountPercent || '').trim()) {
     prefilledKeys.add('discountPercent');
+    if (discountFromNotes) prefilledKeys.add('discountFromLeadNotes');
   }
   if (commissionPercent !== '0' || agentReferral) prefilledKeys.add('commissionPercent');
+  if (agentReferral && commissionPercentFromNotes(notes) != null) prefilledKeys.add('commissionFromLeadNotes');
+  if (String(lead.bestTimeToCall || '').trim()) prefilledKeys.add('bestTimeToCall');
   if (quoteVersion !== 'V1') prefilledKeys.add('quoteVersion');
   if (keyItems) prefilledKeys.add('keyItems');
   if (notes) prefilledKeys.add('progressNotes');

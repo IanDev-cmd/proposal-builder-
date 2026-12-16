@@ -62,6 +62,7 @@ var LEAD_WANTED = [
   ['Group Size', 'groupSize'],
   ['What vessel', 'vessels'],
   ['Market', 'market'],
+  ['Best time to call (if they have specified)', 'bestTimeToCall'],
   ['Best time to call', 'bestTimeToCall'],
   ['Year of Event', 'yearOfEvent'],
 ];

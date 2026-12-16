@@ -137,6 +137,7 @@ type FormData = {
   dateWindow: string;
   guestCount: string;
   guestCountHigh: string;
+  bestTimeToCall: string;
   embarkation: string;
   departure: string;
   returnTime: string;
@@ -219,6 +220,7 @@ const INIT: FormData = {
   dateWindow: '',
   guestCount: '',
   guestCountHigh: '',
+  bestTimeToCall: '',
   embarkation: '11:45',
   departure: '12:00',
   returnTime: '17:45',
@@ -1308,6 +1310,17 @@ export function Forms() {
                   <p className="mt-1.5 text-[11.5px] text-gray-400">This should match how the lead first reached us.</p>
                 </div>
 
+                <div className="mb-7">
+                  <label className={fieldLabelCls}>Best time to call (if they have specified)</label>
+                  <input
+                    type="text"
+                    value={data.bestTimeToCall || ''}
+                    onChange={(e) => set('bestTimeToCall', e.target.value)}
+                    placeholder="Time and/or days they've mentioned"
+                    className={fieldCls('bestTimeToCall')}
+                  />
+                </div>
+
                 <p className={sectionLabelCls}>Vessel &amp; Event Type</p>
                 <div className="mb-7 grid grid-cols-2 gap-5">
                   <FormMultiSelect
@@ -1734,7 +1747,7 @@ export function Forms() {
                 <div className={`mb-7 flex items-center justify-between rounded-[10px] border border-[#e3e6e4] p-4 ${prefilledKeys.has('repeatClient') ? PREFILL_INPUT_CLS : ''}`}>
                   <div>
                     <p className="text-[13px] font-semibold text-gray-800">Apply Client Discount</p>
-                    <p className="text-[12px] text-gray-400">Deducts this % from the total gross. The margin stays as entered.</p>
+                    <p className="text-[12px] text-gray-400">Takes this % off WEOTT margin. The client pre-VAT total and VAT stay as priced.</p>
                   </div>
                   <button
                     type="button"
@@ -1752,7 +1765,7 @@ export function Forms() {
                 <div className={`mb-7 flex items-center justify-between rounded-[10px] border border-[#e3e6e4] p-4 ${prefilledKeys.has('agentReferral') ? PREFILL_INPUT_CLS : ''}`}>
                   <div>
                     <p className="text-[13px] font-semibold text-gray-800">Agent Referral</p>
-                    <p className="text-[12px] text-gray-400">Agent Referral Commission - Reduce Margin by % set in box below</p>
+                    <p className="text-[12px] text-gray-400">Takes this % of the pre-VAT client total off WEOTT profit. The client total stays as priced.</p>
                   </div>
                   <button
                     type="button"
@@ -1769,7 +1782,7 @@ export function Forms() {
 
                 <p className={sectionLabelCls}>Totals &amp; margin</p>
                 <p className="mb-3 text-[11.5px] text-gray-400">
-                  After Sections 1–13 (previous step): Cost Mother rates → contingency {(CONTINGENCY_RATE * 100).toFixed(2)}% → margin → discount → VAT.
+                  After Sections 1–13 (previous step): Cost Mother rates → contingency {(CONTINGENCY_RATE * 100).toFixed(2)}% → margin. Discount is a percent of that margin, then commission is a percent of the pre-VAT client total. Both come off profit. VAT stays on the client total.
                   {ratesNote ? ` ${ratesNote}` : ''}
                 </p>
 
@@ -1803,6 +1816,11 @@ export function Forms() {
                     {data.repeatClient && !String(data.discountPercent || '').trim() ? (
                       <p className="mt-1 text-[11.5px] font-semibold text-[#E22A12]">Repeat client — enter discount %</p>
                     ) : null}
+                    {prefilledKeys.has('discountFromLeadNotes') && String(data.discountPercent || '').trim() ? (
+                      <p className="mt-1 text-[11.5px] font-semibold text-blue-800">
+                        Auto-applied {data.discountPercent}% from lead notes
+                      </p>
+                    ) : null}
                   </div>
                   <div>
                     <label className={fieldLabelCls}>Agent Referral Commission % (If applicable)</label>
@@ -1817,6 +1835,11 @@ export function Forms() {
                       disabled={!data.agentReferral}
                       className={`${fieldCls('commissionPercent')} ${!data.agentReferral ? 'opacity-50' : ''}`}
                     />
+                    {prefilledKeys.has('commissionFromLeadNotes') ? (
+                      <p className="mt-1 text-[11.5px] font-semibold text-blue-800">
+                        Auto-applied {data.commissionPercent || '0'}% from lead notes
+                      </p>
+                    ) : null}
                   </div>
                 </div>
                 <p className="mb-7 text-[11.5px] text-gray-400">
@@ -1917,12 +1940,12 @@ export function Forms() {
                       [
                         [`Margin (${(fin.margin * 100).toFixed(1)}%)`, fin.marginAmount],
                         ...(fin.discountAmount > 0
-                          ? ([[`Discount (${(fin.discountPercent * 100).toFixed(1)}%)`, -fin.discountAmount]] as [string, number][])
+                          ? ([[`Repeat Client Discount (${(fin.discountPercent * 100).toFixed(1)}%)`, -fin.discountAmount]] as [string, number][])
                           : []),
                         ...(fin.commissionAmount > 0
-                          ? ([[`Commission (${(fin.commissionPercent * 100).toFixed(1)}%)`, fin.commissionAmount]] as [string, number][])
+                          ? ([[`Agent Commission (${(fin.commissionPercent * 100).toFixed(1)}%)`, fin.commissionAmount]] as [string, number][])
                           : []),
-                        ['Updated profit', fin.updatedProfit],
+                        ['Updated Profit', fin.updatedProfit],
                       ] as [string, number][]
                     ).map(([label, val]) => (
                       <div key={label} className="flex items-center justify-between border-b border-[#f0f0f0] px-5 py-3 text-[13px] text-gray-600">
@@ -2035,6 +2058,11 @@ export function Forms() {
                       ...(fin.discountAmount > 0
                         ? ([[`Repeat Client Discount (${(fin.discountPercent * 100).toFixed(1)}%)`, -fin.discountAmount]] as [string, number][])
                         : []),
+                      [
+                        `Agent Commission${fin.commissionPercent > 0 ? ` (${(fin.commissionPercent * 100).toFixed(1)}%)` : ''}`,
+                        fin.commissionAmount,
+                      ],
+                      ['Updated Profit', fin.updatedProfit],
                       ['Cost to client (exc VAT)', fin.costToClient],
                       ['VAT (20%)', fin.vat],
                       ['Grand total (inc. VAT)', fin.grand],

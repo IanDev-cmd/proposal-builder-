@@ -87,7 +87,7 @@ describe('quoteFinance formulas', () => {
     expect(Number.isInteger(fin.grand)).toBe(true);
   });
 
-  it('takes a repeat-client discount off the WEOTT cost and leaves the client total', () => {
+  it('takes a repeat-client discount off WEOTT margin and leaves the client total', () => {
     const fin = calcFinancials(
       form({
         selectedLineIds: [],
@@ -99,12 +99,31 @@ describe('quoteFinance formulas', () => {
       }),
     );
     expect(fin.marginAmount).toBe(1338);
-    expect(fin.discountAmount).toBe(446);
+    expect(fin.discountAmount).toBe(67);
     expect(fin.costToClient).toBe(10256);
     expect(fin.costToClient).toBe(fin.costToClientBeforeDiscount);
     expect(fin.vat).toBe(2051);
     expect(fin.grand).toBe(12307);
     expect(fin.updatedProfit).toBe(fin.marginAmount - fin.discountAmount);
+  });
+
+  it('takes a blank agent commission as 10% of the pre-VAT client total, after the discount', () => {
+    const fin = calcFinancials(
+      form({
+        selectedLineIds: [],
+        totalCost: '8918.04',
+        baseCostAuto: false,
+        marginPercent: '15',
+        repeatClient: true,
+        discountPercent: '5',
+        agentReferral: true,
+        commissionPercent: '',
+      }),
+    );
+    expect(fin.costToClient).toBe(10256);
+    expect(fin.vat).toBe(2051);
+    expect(fin.commissionAmount).toBe(pound(10256 * 0.1));
+    expect(fin.updatedProfit).toBe(fin.marginAmount - fin.discountAmount - fin.commissionAmount);
   });
 
   it('keeps line money at 2 decimal places and rounds client pounds half away from zero via Math.round', () => {

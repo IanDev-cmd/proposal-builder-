@@ -92,6 +92,29 @@ class WorkspaceTrafficTest(unittest.TestCase):
         self.ws.put_quote(edited)
         self.assertEqual(self.ws.get_quote(first["id"])["guestCount"], "42")
 
+    def test_matching_revision_saves_when_updated_at_moved(self) -> None:
+        first = self._fat_quote()
+        first["syncRevision"] = 4
+        saved = self.ws.put_quote(first)
+        again = self._fat_quote()
+        again["syncRevision"] = 4
+        again["updatedAt"] = "2020-01-01T00:00:00.000Z"
+        again["guestCount"] = "77"
+        self.ws.put_quote(again)
+        self.assertEqual(self.ws.get_quote(saved["id"])["guestCount"], "77")
+
+    def test_different_revision_still_conflicts_when_older(self) -> None:
+        first = self._fat_quote()
+        first["syncRevision"] = 4
+        self.ws.put_quote(first)
+        again = self._fat_quote()
+        again["syncRevision"] = 3
+        again["updatedAt"] = "2020-01-01T00:00:00.000Z"
+        again["guestCount"] = "1"
+        with self.assertRaises(self.ws.QuoteConflictError):
+            self.ws.put_quote(again)
+        self.assertEqual(self.ws.get_quote(first["id"])["guestCount"], "40")
+
     def test_older_login_cannot_overwrite_a_newer_save(self) -> None:
         first = self.ws.put_quote(self._fat_quote())
         other = self._fat_quote()

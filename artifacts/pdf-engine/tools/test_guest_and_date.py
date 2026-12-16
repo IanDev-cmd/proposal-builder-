@@ -31,7 +31,7 @@ def main() -> int:
 
     check("guest 50.0 is 50", format_guest_count(50.0) == "50", repr(format_guest_count(50.0)))
     check("guest string 50.0 is 50", format_guest_count("50.0") == "50")
-    check("guest range strips decimals", format_guest_range("50.0-80.0") == "50 \u2013 80")
+    check("guest range strips decimals", format_guest_range("50.0-80.0") == "50\u201380")
     check(
         "cover date is full weekday month",
         format_event_date("2026-09-03") == "Thursday 3rd September 2026",

@@ -243,7 +243,7 @@ def format_guest_range(value) -> str:
     if m:
         lo = format_guest_count(m.group(1))
         hi = format_guest_count(m.group(2))
-        return f"{lo} \u2013 {hi}"
+        return f"{lo}\u2013{hi}"
     return format_guest_count(raw) or raw
 
 

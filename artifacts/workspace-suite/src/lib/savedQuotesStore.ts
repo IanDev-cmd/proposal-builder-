@@ -138,7 +138,7 @@ export function mergeQuotePair(prev: SavedQuote, next: SavedQuote): SavedQuote {
   const otherData = rowHasData(other) ? other.data : undefined;
   let data = baseData || base.data;
   const tookOtherData = Boolean(!baseData && otherData && dataMatchesRow(base, otherData));
-  if (tookOtherData) data = otherData;
+  if (tookOtherData && otherData) data = otherData;
   const review = pickReviewFields(prev, next);
   const costSnapshot = base.costSnapshot?.lines?.length
     ? base.costSnapshot
@@ -258,6 +258,7 @@ async function baselineForSave(
   const plan = planQuoteSave({
     remote,
     localUpdatedAt: input.updatedAt,
+    localRevision: input.syncRevision,
     draft: input.data,
   });
   if (plan === 'conflict' && remote?.id) {
@@ -302,6 +303,7 @@ async function writeSavedQuote(
       const plan = planQuoteSave({
         remote,
         localUpdatedAt: next.updatedAt,
+        localRevision: next.syncRevision,
         draft: next.data,
       });
       if (allowStaleRetry && plan === 'adopt-and-save' && remote?.updatedAt) {

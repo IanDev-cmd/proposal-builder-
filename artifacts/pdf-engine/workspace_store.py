@@ -321,6 +321,21 @@ def _quote_write_meta(quote_id: str) -> dict | None:
     }
 
 
+def _revision_token(value):
+    if isinstance(value, bool) or value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _same_revision(payload: dict, meta: dict) -> bool:
+    incoming = _revision_token(payload.get("syncRevision"))
+    stored = _revision_token(meta.get("syncRevision"))
+    return incoming is not None and stored is not None and incoming == stored
+
+
 def put_quote(payload: dict) -> dict:
     quote_id = str(payload.get("id") or "").strip()
     if not quote_id:
@@ -338,7 +353,9 @@ def put_quote(payload: dict) -> dict:
     if meta and meta["deleted"] and not restore:
         raise QuoteDeletedError("quote was deleted")
     if meta and not meta["deleted"]:
-        if pg.client_update_is_stale(payload.get("updatedAt"), meta.get("updatedAt")):
+        if not _same_revision(payload, meta) and pg.client_update_is_stale(
+            payload.get("updatedAt"), meta.get("updatedAt")
+        ):
             raise QuoteConflictError("Quote changed on the server")
     if meta:
         if payload.get("syncRevision") is None and meta.get("syncRevision") is not None:

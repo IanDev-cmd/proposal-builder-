@@ -1,5 +1,6 @@
 /**
- * Cost Mother rate lookup — bundled snapshot + optional live overlay from CostRatesFetch.
+ * Cost Mother rate lookup. The live catalog is the price, including a cell of 0.
+ * Until that catalog has loaded, the 2026 snapshot is the only price.
  * Keys: vessel|weeklyPeriod|dayPeriod|groupBracket
  */
 
@@ -29,7 +30,6 @@ type RateIndex = Map<string, Map<string, number>>; // label → key → rate
 let liveOverlay: CostMotherBundle | null = null;
 let indexCache: RateIndex | null = null;
 let indexSource: string | null = null;
-let bundledIndexCache: RateIndex | null = null;
 
 function normalizeLabel(s: string): string {
   return s
@@ -57,60 +57,19 @@ function buildIndex(bundle: CostMotherBundle): RateIndex {
   return idx;
 }
 
-function getBundledIndex(): RateIndex {
-  if (!bundledIndexCache) bundledIndexCache = buildIndex(bundled as CostMotherBundle);
-  return bundledIndexCache;
-}
-
 function bundledCast(): CostMotherBundle {
   return bundled as CostMotherBundle;
 }
 
 function activeBundle(): CostMotherBundle {
-  if (!liveOverlay) return bundledCast();
-  const liveMargins = liveOverlay.margins && liveOverlay.margins.length
-    ? liveOverlay.margins
-    : bundledCast().margins;
-  return { ...liveOverlay, margins: liveMargins };
+  return liveOverlay ?? bundledCast();
 }
 
-function liveLabelSet_(): Set<string> {
-  const labels = new Set<string>();
-  for (const item of liveOverlay?.items || []) {
-    labels.add(normalizeLabel(item.label));
-  }
-  return labels;
-}
-
-function liveHasLabel_(label: string): boolean {
-  if (!liveOverlay) return false;
-  return liveLabelSet_().has(normalizeLabel(resolveSheetLabel(label)));
-}
-
-/** Bundled rates fill gaps only for labels the live catalog still has. */
+/** Live catalog when it has loaded. Otherwise the 2026 snapshot, with no older rates underneath. */
 function getIndex(): RateIndex {
-  const src = liveOverlay ? 'merged' : 'bundled';
+  const src = liveOverlay ? 'live' : 'snapshot';
   if (!indexCache || indexSource !== src) {
-    indexCache = new Map();
-    const liveLabels = liveOverlay ? liveLabelSet_() : null;
-    for (const [label, map] of getBundledIndex()) {
-      if (liveLabels && !liveLabels.has(normalizeLabel(label))) continue;
-      indexCache.set(label, new Map(map));
-    }
-    if (liveOverlay) {
-      const liveIdx = buildIndex(liveOverlay);
-      for (const [label, liveMap] of liveIdx.entries()) {
-        const baseMap = new Map(indexCache.get(label) || []);
-        for (const [k, v] of liveMap.entries()) {
-          // Never let blank/zero live cells wipe a real bundled rate (shows as £0.00 in UI).
-          if (!Number.isFinite(v)) continue;
-          if (v > 0 || !baseMap.has(k) || !(Number(baseMap.get(k)) > 0)) {
-            baseMap.set(k, v);
-          }
-        }
-        indexCache.set(label, baseMap);
-      }
-    }
+    indexCache = buildIndex(liveOverlay ?? bundledCast());
     indexSource = src;
   }
   return indexCache;
@@ -129,7 +88,7 @@ export function getCostMotherMeta(): { source: string; itemCount: number; live: 
     source: b.source || 'Cost Mother',
     itemCount: getIndex().size,
     live: Boolean(liveOverlay),
-    merged: Boolean(liveOverlay),
+    merged: false,
   };
 }
 
@@ -202,9 +161,7 @@ function lookupInMap(
   if (!map || !map.size) return { rate: null, keyUsed: null, note: `No Cost Mother row for "${label}"` };
 
   const exact = makeRateKey(parts);
-  const exactRate = map.has(exact) ? map.get(exact)! : null;
-  // Sheet often stores 0 for N/A cells — treat as missing so weekly/group fallbacks can win.
-  if (exactRate != null && exactRate > 0) return { rate: exactRate, keyUsed: exact };
+  if (map.has(exact)) return { rate: map.get(exact)!, keyUsed: exact };
 
   const candidates: string[] = [];
   const weeklyAlts =
@@ -231,15 +188,7 @@ function lookupInMap(
     return {
       rate,
       keyUsed: k,
-      note: exactRate === 0 ? `Rate fallback (sheet 0 at ${exact}) → ${k}` : `Rate fallback key ${k}`,
-    };
-  }
-
-  if (exactRate === 0) {
-    return {
-      rate: null,
-      keyUsed: exact,
-      note: `Cost Mother rate is 0 for ${label} @ ${exact}`,
+      note: `Rate fallback key ${k}`,
     };
   }
 
@@ -252,23 +201,13 @@ function lookupInMap(
 
 /**
  * Look up unit cost for a Cost Mother line under vessel/period/day/group.
- * Falls back across nearby weekly/group keys when exact match missing or zero.
- * A live catalog is the list of labels. Bundled rates fill missing keys only
- * for labels that catalog still has. A renamed-away label does not keep its old price.
+ * An exact cell, including 0, is the price. Nearby keys are used only when that cell is absent.
  */
 export function lookupUnitRate(
   label: string,
   parts: RateKeyParts,
 ): { rate: number | null; keyUsed: string | null; note?: string } {
-  const primary = lookupInMap(findRateMap(label), label, parts);
-  if (primary.rate != null && primary.rate > 0) return primary;
-  if (!liveOverlay || !liveHasLabel_(label)) return primary;
-
-  const bundled = lookupInMap(findRateMap(label, getBundledIndex()), label, parts);
-  if (bundled.rate != null && bundled.rate > 0) {
-    return { ...bundled, note: `Bundled fallback${bundled.note ? `: ${bundled.note}` : ''}` };
-  }
-  return primary.rate != null ? primary : bundled.rate != null ? bundled : primary;
+  return lookupInMap(findRateMap(label), label, parts);
 }
 
 export function buildRateParts(opts: {
@@ -317,7 +256,7 @@ export function fillRatePeriods<T extends Record<string, unknown>>(data: T): T {
   };
 }
 
-/** Minimum target margin from bundled matrix (event × month). */
+/** Minimum target margin from the active 2026 catalog (event × month). */
 export function lookupMinMargin(eventType: string, eventDate: string, market?: string): number | null {
   const b = activeBundle();
   const rows = b.margins || [];

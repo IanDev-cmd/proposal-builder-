@@ -113,6 +113,28 @@ describe('planQuoteSave', () => {
       }),
     ).toBe('conflict');
   });
+
+  it('saves when the revision token matches even if updatedAt moved', () => {
+    expect(
+      planQuoteSave({
+        remote: { updatedAt: '2026-12-11T18:04:05.123Z', syncRevision: 4, data: { ...draft, lines: ['ROSE'] } },
+        localUpdatedAt: '2020-01-01T00:00:00.000Z',
+        localRevision: 4,
+        draft,
+      }),
+    ).toBe('save');
+  });
+
+  it('still stops when the revision token differs and the server row is newer', () => {
+    expect(
+      planQuoteSave({
+        remote: { updatedAt: '2026-12-11T18:04:05.123Z', syncRevision: 5, data: { ...draft, lines: ['ROSE'] } },
+        localUpdatedAt: '2020-01-01T00:00:00.000Z',
+        localRevision: 4,
+        draft,
+      }),
+    ).toBe('conflict');
+  });
 });
 
 describe('serverNewerNotice', () => {

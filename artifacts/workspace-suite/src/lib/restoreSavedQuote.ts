@@ -113,7 +113,10 @@ function vesselList(quote: SavedQuote, data: Record<string, unknown>): string[] 
 /** Copy of one quote for the next version. Vessel, lines, date, and timings stay with the copy. */
 export function nextVersionDraft(quote: SavedQuote, next: string): Record<string, unknown> {
   const current = quoteVersionOf(quote);
-  const data: Record<string, unknown> = quote.data && typeof quote.data === 'object' ? { ...quote.data } : {};
+  const data: Record<string, unknown> =
+    quote.data && typeof quote.data === 'object'
+      ? (JSON.parse(JSON.stringify(quote.data)) as Record<string, unknown>)
+      : {};
   const vessels = vesselList(quote, data);
   data.vesselType = vessels;
   if (!data.eventType && quote.eventType) data.eventType = quote.eventType;

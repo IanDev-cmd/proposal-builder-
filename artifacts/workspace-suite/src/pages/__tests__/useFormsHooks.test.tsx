@@ -13,6 +13,7 @@ vi.mock('@/lib/http', () => ({
 
 vi.mock('@/lib/proposalStore', () => ({
   addProposal: vi.fn(async (row: { id: string }) => row),
+  markProposalJustGenerated: vi.fn(),
 }));
 
 vi.mock('@/lib/sheetsSync', () => ({
@@ -74,10 +75,31 @@ describe('refactored form hooks', () => {
       groupSizeQuote: '40',
       progressNotes: 'HFB for 40',
     } as QuoteLead;
-    const result = hydrateLeadForm(lead, { eventType: '', guestCount: '', source: '' }, ['Called Us']);
+    const result = hydrateLeadForm(
+      lead,
+      { eventType: '', guestCount: '', source: '', bestTimeToCall: '' },
+      ['Called Us'],
+    );
     expect(result.data.eventType).toBe('Christmas Event');
     expect(result.data.guestCount).toBe('40');
     expect(result.prefilledKeys.has('eventType') || result.data.eventType).toBeTruthy();
+    expect(result.data.bestTimeToCall).toBe('');
+  });
+
+  it('maps best time to call onto the step 1 form even when the lead left it blank', () => {
+    const blank = hydrateLeadForm(
+      { name: 'Ada Quote', referenceNumber: 'WE.19000', bestTimeToCall: '' } as QuoteLead,
+      { eventType: '', guestCount: '', source: '', bestTimeToCall: '' },
+      ['Called Us'],
+    );
+    expect(blank.data.bestTimeToCall).toBe('');
+    const filled = hydrateLeadForm(
+      { name: 'Ada Quote', referenceNumber: 'WE.19000', bestTimeToCall: 'Tuesday afternoon' } as QuoteLead,
+      { eventType: '', guestCount: '', source: '', bestTimeToCall: '' },
+      ['Called Us'],
+    );
+    expect(filled.data.bestTimeToCall).toBe('Tuesday afternoon');
+    expect(filled.prefilledKeys.has('bestTimeToCall')).toBe(true);
   });
 
   it('moves the wizard one step at a time and blocks cost approval when the cross-check fails', () => {
@@ -88,6 +110,7 @@ describe('refactored form hooks', () => {
     expect(result.current.step).toBe(1);
     act(() => result.current.goTo(6));
     expect(result.current.step).toBe(6);
+    expect(result.current).not.toHaveProperty('bestTimeToCall');
     expect(
       approvalAdvanceMessage({ costApproved: false, blocked: true, hint: 'WEOTT does not match' }),
     ).toBe('WEOTT does not match');

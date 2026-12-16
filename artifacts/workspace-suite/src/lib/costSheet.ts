@@ -2,7 +2,7 @@
  * Downloadable quote cost sheet (CSV) for Cost Check and Saved Quotes.
  */
 import { SECTION_META } from '@/lib/quoteBuilderCatalog';
-import { calcFinancials, type LineCalc, type QuoteFormInput } from '@/lib/quoteFinance';
+import { calcFinancials, guestRangeLabel, type LineCalc, type QuoteFormInput } from '@/lib/quoteFinance';
 import type { SavedQuote } from '@/lib/savedQuotesStore';
 
 function csvCell(value: string | number): string {
@@ -90,12 +90,8 @@ export function savedGuestLabel(quote: {
   guestCountHigh?: string;
   data?: Record<string, unknown>;
 }): string {
-  const low = String(quote.guestCount || '').trim();
-  const high = String(quote.guestCountHigh ?? quote.data?.guestCountHigh ?? '').trim();
-  const lowN = parseFloat(low);
-  const highN = parseFloat(high);
-  if (low && high && Number.isFinite(lowN) && Number.isFinite(highN) && highN > lowN) return `${low}–${high}`;
-  return low;
+  const high = quote.guestCountHigh ?? quote.data?.guestCountHigh;
+  return guestRangeLabel(quote.guestCount, high == null ? '' : String(high));
 }
 
 /** Same summary order as the Financials screen. Discount and commission appear only when applied. */
@@ -137,7 +133,7 @@ export function costSheetCsv(form: QuoteFormInput, title = 'Quote'): string {
     ['Version', form.quoteVersion || 'V1'],
     ['Vessel', (form.vesselType || []).join(', ')],
     ['Event', form.eventType || ''],
-    ['Guests', form.guestCount || ''],
+    ['Guests', guestRangeLabel(form.guestCount, form.guestCountHigh) || ''],
     ['Key items', form.keyItems || ''],
     [],
     ['Cost before VAT', '', String(Math.round(fin.costToClient))],

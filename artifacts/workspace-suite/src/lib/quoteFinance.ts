@@ -14,7 +14,7 @@
  * Margin C186 typed; D186 = C186*D184; D187 = D184+D186; VAT = 0.2*D187; Inc VAT = D187+D188.
  * WEOTT / line items stay 2dp. Client-facing margin, cost-to-client, VAT, grand round to nearest pound.
  *
- * Rates: Cost Mother (bundled snapshot or live CostRatesFetch overlay).
+ * Rates: live Cost Mother catalog, or the 2026 snapshot when that catalog has not loaded.
  * Flask /generate must NOT recalculate — pass-through only.
  */
 
@@ -107,9 +107,9 @@ export type QuoteFormInput = {
    * When set, that label uses the override instead of rate × multiplier.
    */
   lineAmountOverrides?: Record<string, number>;
-  /** Discount % of cost-to-client exc VAT (0–100). */
+  /** Repeat-client discount as a percent of WEOTT margin (0–100). Taken off profit only. */
   discountPercent?: string;
-  /** Agent/listing commission % (0–100). */
+  /** Agent commission as a percent of the pre-VAT client total (0–100). Taken off profit only. */
   commissionPercent?: string;
 };
 
@@ -372,9 +372,9 @@ export function marginRateFor(data: QuoteFormInput): number {
 
 /**
  * Repeat-client discount. One switch:
- * 'profit' — percent of the WEOTT cost, taken off updated profit only. Client total and VAT stay put.
+ * 'profit' — percent of WEOTT margin, taken off updated profit only. Client pre-VAT total and VAT stay put.
  * 'client' — that same amount also reduces the client total, and VAT follows it.
- * Leave this on 'profit' until West End confirms they want the client price reduced.
+ * Leave this on 'profit'.
  */
 export const DISCOUNT_RULE: 'profit' | 'client' = 'profit';
 
@@ -393,11 +393,11 @@ export function calcFinancials(data: QuoteFormInput) {
   const costToClientBeforeDiscount = pound(weottCost + marginAmount);
 
   // Client-discount toggle is the master switch — leftover % is ignored when off.
-  // The amount is always a percent of the WEOTT cost. DISCOUNT_RULE decides where it lands.
+  // The amount is a percent of WEOTT margin. DISCOUNT_RULE decides where it lands.
   const discountPct = data.repeatClient
     ? Math.min(100, Math.max(0, parseFloat(data.discountPercent || '') || 0)) / 100
     : 0;
-  const discountAmount = pound(weottCost * discountPct);
+  const discountAmount = pound(marginAmount * discountPct);
   const costToClient =
     DISCOUNT_RULE === 'client'
       ? pound(costToClientBeforeDiscount - discountAmount)
@@ -448,6 +448,24 @@ export function calcFinancials(data: QuoteFormInput) {
     hours: breakdown.hours,
     notes: breakdown.notes,
   };
+}
+
+function guestToken(raw?: string): string {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  const n = parseFloat(text);
+  if (!Number.isFinite(n)) return text;
+  return Number.isInteger(n) ? String(n) : text;
+}
+
+/** "120–150" when the upper count is above the lower one. Saved quotes, review, and PDFs share this. */
+export function guestRangeLabel(lowRaw?: string, highRaw?: string): string {
+  const low = guestToken(lowRaw);
+  const high = guestToken(highRaw);
+  const lowN = parseFloat(low);
+  const highN = parseFloat(high);
+  if (low && high && Number.isFinite(lowN) && Number.isFinite(highN) && highN > lowN) return `${low}\u2013${high}`;
+  return low;
 }
 
 /** Payload shape expected by Flask POST /generate. Money is UI-only (quoteFinance.ts). */
@@ -507,7 +525,6 @@ export function buildStargtmPayload(opts: {
     fullEventDate,
   } = opts;
   const guests = parseFloat(form.guestCount) || 0;
-  const guestHigh = parseFloat(form.guestCountHigh || '') || 0;
   const lower = (form.eventType || '').toLowerCase();
   const resolvedCategory =
     category ||
@@ -546,13 +563,10 @@ export function buildStargtmPayload(opts: {
   });
 
   const guestsInt = Math.round(guests) || 0;
-  const guestHighInt = Math.round(guestHigh) || 0;
-  const guestRange =
-    guestHighInt > guestsInt
-      ? `${guestsInt}-${guestHighInt}`
-      : guestsInt
-        ? String(guestsInt)
-        : form.guestCount || lead?.groupSize || '';
+  const guestRange = guestRangeLabel(
+    form.guestCount || (guestsInt ? String(guestsInt) : lead?.groupSize),
+    form.guestCountHigh,
+  );
 
   const selectedLineLabels = (fin.lines || []).map((l) => l.label);
   const fromSchedule = timingFieldsFromItinerary(
@@ -615,6 +629,7 @@ export function buildStargtmPayload(opts: {
     },
     calculations: {
       guests: guestsInt,
+      guest_range: guestRange,
       package_cost: fin.costToClient,
       vat: fin.vat,
       grand_total: fin.grand,

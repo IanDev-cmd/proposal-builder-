@@ -14,7 +14,7 @@ import re
 import fitz
 
 import config
-from cover_contact import format_guest_count
+from cover_contact import format_guest_range
 from pdf_ops import redact_zone, draw_text, draw_field
 
 _HIRE_RE = re.compile(r"private venue hire|current itinerary|itinerary is as follows", re.I)
@@ -35,7 +35,7 @@ def render_financials(doc: "fitz.Document", calculations: dict, font_mgr, warnin
     font_mgr.ensure_registered(page)
 
     mapping = {
-        "pkg_guests": calculations.get("guests"),
+        "pkg_guests": calculations.get("guest_range") or calculations.get("guests"),
         "pkg_cost": _money(calculations.get("package_cost")),
         "pkg_vat": _money(calculations.get("vat")),
         "pkg_total": _money(calculations.get("grand_total")),
@@ -53,7 +53,7 @@ def render_financials(doc: "fitz.Document", calculations: dict, font_mgr, warnin
         spec["bold"] = False
         spec["color"] = (1.0, 1.0, 1.0)
         spec["deep_bold"] = False
-        draw = format_guest_count(value) if field_name == "pkg_guests" else str(value)
+        draw = format_guest_range(value) if field_name == "pkg_guests" else str(value)
         prepared.append(prepare_field_draw(spec, draw, font_mgr, warnings, field_name))
     draw_fields_batched(page, prepared, font_mgr, clear_graphics=False)
 

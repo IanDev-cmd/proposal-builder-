@@ -104,12 +104,22 @@ export type QuoteSavePlan = 'insert' | 'save' | 'adopt-and-save' | 'conflict';
  * Unsaved form edits against a newer server row stop. The same document
  * adopts the server time and continues.
  */
+function finiteRevision(value: unknown): number | null {
+  if (typeof value === 'boolean' || value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 export function planQuoteSave(args: {
-  remote: { updatedAt?: string; data?: Record<string, unknown> | null } | null;
+  remote: { updatedAt?: string; data?: Record<string, unknown> | null; syncRevision?: number | null } | null;
   localUpdatedAt?: string;
+  localRevision?: number | null;
   draft: Record<string, unknown> | null;
 }): QuoteSavePlan {
   if (!args.remote) return 'insert';
+  const remoteRev = finiteRevision(args.remote.syncRevision);
+  const localRev = finiteRevision(args.localRevision);
+  if (remoteRev != null && localRev != null && remoteRev === localRev) return 'save';
   const remoteAt = Date.parse(args.remote.updatedAt || '');
   const localAt = Date.parse(args.localUpdatedAt || '');
   const behind =
