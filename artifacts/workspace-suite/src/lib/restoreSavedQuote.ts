@@ -13,6 +13,7 @@ import {
 import { consumePendingGenerate, getSavedQuote, persistSavedQuote, type SavedQuote } from '@/lib/savedQuotesStore';
 import { isQuoteStaleConflict } from '@/lib/workspaceCloud';
 import { serverNewerNotice } from '@/lib/workspaceTraffic';
+import { coerceApplyClientDiscount } from '@/lib/quoteFinance';
 
 /** Quote Builder Event Core (wizard step 1). */
 export const EVENT_CORE_STEP = 1;
@@ -74,7 +75,7 @@ export function quoteFormPatch(quote: SavedQuote): Record<string, unknown> {
   if (!data.eventType && quote.eventType) data.eventType = quote.eventType;
   if ((data.guestCount == null || data.guestCount === '') && quote.guestCount) data.guestCount = String(quote.guestCount);
   if (!data.eventDate && quote.eventDate) data.eventDate = quote.eventDate;
-  return data;
+  return coerceApplyClientDiscount(data);
 }
 
 /** Load a saved quote into Quote Builder (lead + draft). Does not navigate. */

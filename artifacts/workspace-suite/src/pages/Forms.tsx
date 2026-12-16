@@ -29,6 +29,7 @@ import { proposalFileStem } from '@/lib/proposalFilename';
 import {
   calcBaseCostBreakdown,
   calcFinancials,
+  coerceApplyClientDiscount,
   CONTINGENCY_RATE,
   type BespokeLine,
 } from '@/lib/quoteFinance';
@@ -144,6 +145,8 @@ type FormData = {
   disembarkation: string;
   menuType: string[];
   repeatClient: boolean;
+  /** Discretionary discount. Does not change the repeat-client margin baseline. */
+  applyClientDiscount: boolean;
   agentReferral: boolean;
   totalCost: string;
   /** False only after the base-cost box is typed. Saved so downloads do not treat the auto figure as a manual override. */
@@ -227,6 +230,7 @@ const INIT: FormData = {
   disembarkation: '18:00',
   menuType: [],
   repeatClient: false,
+  applyClientDiscount: false,
   agentReferral: false,
   totalCost: '',
   baseCostAuto: true,
@@ -390,7 +394,7 @@ export function Forms() {
     setVersionField(quoteVersion);
     setData((prev) => ({
       ...prev,
-      ...(saved.data as Partial<FormData>),
+      ...(coerceApplyClientDiscount(saved.data as Record<string, unknown>) as Partial<FormData>),
       quoteVersion,
       costApproved: false,
     }));
@@ -532,10 +536,11 @@ export function Forms() {
           if (cancelled) return;
           if (draftData) {
             const leadForm = leadInit.data as FormData;
+            const incoming = coerceApplyClientDiscount(draftData as unknown as Record<string, unknown>) as FormData;
             setData(
               fillRatePeriods({
                 ...leadForm,
-                ...draftData,
+                ...incoming,
                 eventDate: draftData.eventDate || leadForm.eventDate,
                 departure: draftData.departure || leadForm.departure,
                 embarkation: draftData.embarkation || leadForm.embarkation,
@@ -724,6 +729,7 @@ export function Forms() {
           'discountPercent',
           'commissionPercent',
           'repeatClient',
+          'applyClientDiscount',
           'weeklyPeriod',
           'dayPeriod',
           'groupBracket',
@@ -1035,7 +1041,7 @@ export function Forms() {
           setData(() =>
             fillRatePeriods({
               ...INIT,
-              ...(remote.data as FormData),
+              ...(coerceApplyClientDiscount(remote.data as Record<string, unknown>) as FormData),
               quoteVersion: version,
             }),
           );
@@ -1742,12 +1748,12 @@ export function Forms() {
               >
                 <p className={sectionLabelCls}>Client Status</p>
                 <p className="mb-3 text-[12px] text-gray-500">
-                  Toggle on one or both of the below when you want to apply.
+                  Repeat client sets the starting margin. Client discount is separate and does not change that margin.
                 </p>
                 <div className={`mb-7 flex items-center justify-between rounded-[10px] border border-[#e3e6e4] p-4 ${prefilledKeys.has('repeatClient') ? PREFILL_INPUT_CLS : ''}`}>
                   <div>
-                    <p className="text-[13px] font-semibold text-gray-800">Apply Client Discount</p>
-                    <p className="text-[12px] text-gray-400">Takes this % off WEOTT margin. The client pre-VAT total and VAT stay as priced.</p>
+                    <p className="text-[13px] font-semibold text-gray-800">Repeat Client</p>
+                    <p className="text-[12px] text-gray-400">Starting target margin is 15% instead of 25%. This does not apply a discount.</p>
                   </div>
                   <button
                     type="button"
@@ -1756,6 +1762,23 @@ export function Forms() {
                   >
                     <motion.div
                       animate={{ x: data.repeatClient ? 28 : 2 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                      className="absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm"
+                    />
+                  </button>
+                </div>
+                <div className={`mb-7 flex items-center justify-between rounded-[10px] border border-[#e3e6e4] p-4 ${prefilledKeys.has('applyClientDiscount') ? PREFILL_INPUT_CLS : ''}`}>
+                  <div>
+                    <p className="text-[13px] font-semibold text-gray-800">Apply Client Discount</p>
+                    <p className="text-[12px] text-gray-400">Takes this % off WEOTT margin. The client pre-VAT total and VAT stay as priced.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => set('applyClientDiscount', !data.applyClientDiscount)}
+                    className={`relative h-7 w-14 rounded-full transition-colors ${data.applyClientDiscount ? 'bg-[#FF5A45]' : 'bg-gray-200'} ${prefilledKeys.has('applyClientDiscount') ? PREFILL_TOGGLE_CLS : ''}`}
+                  >
+                    <motion.div
+                      animate={{ x: data.applyClientDiscount ? 28 : 2 }}
                       transition={{ type: 'spring', stiffness: 500, damping: 35 }}
                       className="absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm"
                     />
@@ -1809,12 +1832,12 @@ export function Forms() {
                       step={0.5}
                       value={data.discountPercent}
                       onChange={(e) => set('discountPercent', e.target.value)}
-                      placeholder={data.repeatClient ? 'Enter discount %' : '0'}
-                      disabled={!data.repeatClient}
-                      className={`${fieldCls('discountPercent')} ${!data.repeatClient ? 'opacity-50' : ''}`}
+                      placeholder={data.applyClientDiscount ? 'Enter discount %' : '0'}
+                      disabled={!data.applyClientDiscount}
+                      className={`${fieldCls('discountPercent')} ${!data.applyClientDiscount ? 'opacity-50' : ''}`}
                     />
-                    {data.repeatClient && !String(data.discountPercent || '').trim() ? (
-                      <p className="mt-1 text-[11.5px] font-semibold text-[#E22A12]">Repeat client — enter discount %</p>
+                    {data.applyClientDiscount && !String(data.discountPercent || '').trim() ? (
+                      <p className="mt-1 text-[11.5px] font-semibold text-[#E22A12]">Enter discount %</p>
                     ) : null}
                     {prefilledKeys.has('discountFromLeadNotes') && String(data.discountPercent || '').trim() ? (
                       <p className="mt-1 text-[11.5px] font-semibold text-blue-800">
@@ -1843,7 +1866,7 @@ export function Forms() {
                   </div>
                 </div>
                 <p className="mb-7 text-[11.5px] text-gray-400">
-                  Blank margin uses Minimum target margin matrix (event × month), then repeat 15% / new 25%.
+                  Blank margin uses Minimum target margin matrix (event × month), then repeat client 15% / new client 25%. A client discount does not change that baseline.
                 </p>
 
                 <div className="mb-4 overflow-hidden rounded-[10px] border border-[#e3e6e4]">

@@ -683,6 +683,9 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
         : sheetTargets?.discountPercent != null && sheetTargets.discountPercent > 0
           ? String(sheetTargets.discountPercent)
           : '',
+    applyClientDiscount:
+      (noteFinance.discountPercent != null && noteFinance.discountPercent > 0) ||
+      (sheetTargets?.discountPercent != null && sheetTargets.discountPercent > 0),
     commissionPercent,
     selectedLineIds,
     bespokeLines,
@@ -730,6 +733,7 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
   const discountFromNotes = noteFinance.discountPercent != null && noteFinance.discountPercent > 0;
   if (String((data as { discountPercent?: string }).discountPercent || '').trim()) {
     prefilledKeys.add('discountPercent');
+    prefilledKeys.add('applyClientDiscount');
     if (discountFromNotes) prefilledKeys.add('discountFromLeadNotes');
   }
   if (commissionPercent !== '0' || agentReferral) prefilledKeys.add('commissionPercent');

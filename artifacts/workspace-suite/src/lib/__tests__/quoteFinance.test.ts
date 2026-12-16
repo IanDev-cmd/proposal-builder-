@@ -8,6 +8,7 @@ import {
   calcFinancials,
   calcSectionLines,
   eventHours,
+  marginRateFor,
   money,
   pound,
   type QuoteFormInput,
@@ -85,6 +86,79 @@ describe('quoteFinance formulas', () => {
     expect(Number.isInteger(fin.costToClient)).toBe(true);
     expect(Number.isInteger(fin.vat)).toBe(true);
     expect(Number.isInteger(fin.grand)).toBe(true);
+  });
+
+  it('applies a discretionary discount on the new-client 25% margin', () => {
+    const fin = calcFinancials(
+      form({
+        selectedLineIds: [],
+        totalCost: '10000',
+        baseCostAuto: false,
+        marginPercent: '25',
+        repeatClient: false,
+        applyClientDiscount: true,
+        discountPercent: '5',
+      }),
+    );
+    expect(fin.margin).toBe(0.25);
+    expect(fin.marginAmount).toBe(2500);
+    expect(fin.discountAmount).toBe(125);
+    expect(fin.costToClient).toBe(12500);
+    expect(fin.costToClient).toBe(fin.costToClientBeforeDiscount);
+    expect(fin.updatedProfit).toBe(fin.marginAmount - fin.discountAmount);
+  });
+
+  it('ignores a leftover discount percent when the client discount toggle is off', () => {
+    const fin = calcFinancials(
+      form({
+        selectedLineIds: [],
+        totalCost: '10000',
+        baseCostAuto: false,
+        marginPercent: '25',
+        repeatClient: true,
+        applyClientDiscount: false,
+        discountPercent: '10',
+      }),
+    );
+    expect(fin.margin).toBe(0.25);
+    expect(fin.discountAmount).toBe(0);
+    expect(fin.discountPercent).toBe(0);
+    expect(fin.updatedProfit).toBe(fin.marginAmount);
+  });
+
+  it('defaults a repeat client with no typed margin to 15%', () => {
+    expect(
+      marginRateFor(
+        form({
+          repeatClient: true,
+          applyClientDiscount: false,
+          marginPercent: '',
+          eventType: '',
+          eventDate: '',
+        }),
+      ),
+    ).toBe(0.15);
+  });
+
+  it('keeps a new client at 25% when a discount is on and no margin was typed', () => {
+    const input = form({
+      repeatClient: false,
+      applyClientDiscount: true,
+      discountPercent: '5',
+      marginPercent: '',
+      eventType: '',
+      eventDate: '',
+    });
+    expect(marginRateFor(input)).toBe(0.25);
+    const fin = calcFinancials({
+      ...input,
+      selectedLineIds: [],
+      totalCost: '10000',
+      baseCostAuto: false,
+    });
+    expect(fin.margin).toBe(0.25);
+    expect(fin.marginAmount).toBe(2500);
+    expect(fin.discountAmount).toBe(125);
   });
 
   it('takes a repeat-client discount off WEOTT margin and leaves the client total', () => {

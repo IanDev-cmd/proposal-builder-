@@ -81,6 +81,12 @@ export type QuoteFormInput = {
   disembarkation: string;
   menuType: string[];
   repeatClient: boolean;
+  /**
+   * Discretionary client discount. Independent of repeatClient.
+   * Missing on older saved quotes: a repeat client still applies discountPercent.
+   * Explicit false ignores any leftover discountPercent.
+   */
+  applyClientDiscount?: boolean;
   totalCost: string;
   /** Typed margin, e.g. "25". Used when marginOverride was not copied onto a saved quote. */
   marginPercent?: string;
@@ -107,7 +113,7 @@ export type QuoteFormInput = {
    * When set, that label uses the override instead of rate × multiplier.
    */
   lineAmountOverrides?: Record<string, number>;
-  /** Repeat-client discount as a percent of WEOTT margin (0–100). Taken off profit only. */
+  /** Client discount as a percent of WEOTT margin (0–100). Taken off profit only when the discount switch is on. */
   discountPercent?: string;
   /** Agent commission as a percent of the pre-VAT client total (0–100). Taken off profit only. */
   commissionPercent?: string;
@@ -371,12 +377,22 @@ export function marginRateFor(data: QuoteFormInput): number {
 }
 
 /**
- * Repeat-client discount. One switch:
+ * Client discount. One switch:
  * 'profit' — percent of WEOTT margin, taken off updated profit only. Client pre-VAT total and VAT stay put.
  * 'client' — that same amount also reduces the client total, and VAT follows it.
  * Leave this on 'profit'.
  */
 export const DISCOUNT_RULE: 'profit' | 'client' = 'profit';
+
+/**
+ * Older quotes stored the discount on repeatClient. A missing flag keeps that.
+ * An explicit false does not, so a repeat client can have the discount turned off.
+ */
+export function coerceApplyClientDiscount<T extends Record<string, unknown>>(data: T): T {
+  if (typeof data.applyClientDiscount === 'boolean') return data;
+  if (!('repeatClient' in data)) return data;
+  return { ...data, applyClientDiscount: Boolean(data.repeatClient) };
+}
 
 export function calcFinancials(data: QuoteFormInput) {
   const breakdown = calcBaseCostBreakdown(data);
@@ -393,8 +409,9 @@ export function calcFinancials(data: QuoteFormInput) {
   const costToClientBeforeDiscount = pound(weottCost + marginAmount);
 
   // Client-discount toggle is the master switch — leftover % is ignored when off.
+  // repeatClient only sets the 15% margin baseline. A missing flag keeps old saved quotes.
   // The amount is a percent of WEOTT margin. DISCOUNT_RULE decides where it lands.
-  const discountPct = data.repeatClient
+  const discountPct = (data.applyClientDiscount ?? data.repeatClient)
     ? Math.min(100, Math.max(0, parseFloat(data.discountPercent || '') || 0)) / 100
     : 0;
   const discountAmount = pound(marginAmount * discountPct);
