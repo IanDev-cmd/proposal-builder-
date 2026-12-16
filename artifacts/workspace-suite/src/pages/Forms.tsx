@@ -33,6 +33,7 @@ import {
   CONTINGENCY_RATE,
   type BespokeLine,
 } from '@/lib/quoteFinance';
+import { reportFinanceQuietly } from '@/lib/financeCheck';
 import {
   WEEKLY_PERIODS,
   DAY_PERIODS,
@@ -145,7 +146,10 @@ type FormData = {
   disembarkation: string;
   menuType: string[];
   repeatClient: boolean;
-  /** Discretionary discount. Does not change the repeat-client margin baseline. */
+  /** Repeat-client discount. Reduces the client pre-VAT price. Empty means none. */
+  applyRepeatDiscount: boolean;
+  repeatDiscountPercent: string;
+  /** Discretionary discount. Off profit only. Does not change the client price. */
   applyClientDiscount: boolean;
   agentReferral: boolean;
   totalCost: string;
@@ -230,6 +234,8 @@ const INIT: FormData = {
   disembarkation: '18:00',
   menuType: [],
   repeatClient: false,
+  applyRepeatDiscount: false,
+  repeatDiscountPercent: '',
   applyClientDiscount: false,
   agentReferral: false,
   totalCost: '',
@@ -727,8 +733,10 @@ export function Forms() {
           'bespokeLines',
           'marginPercent',
           'discountPercent',
+          'repeatDiscountPercent',
           'commissionPercent',
           'repeatClient',
+          'applyRepeatDiscount',
           'applyClientDiscount',
           'weeklyPeriod',
           'dayPeriod',
@@ -1013,6 +1021,7 @@ export function Forms() {
           : null,
       totalCost: baseCostAuto ? '' : next.totalCost,
     });
+    reportFinanceQuietly(next, priced, quoteLead?.referenceNumber);
     try {
       return await persistSavedQuote({
       id: quoteId,
@@ -1748,12 +1757,12 @@ export function Forms() {
               >
                 <p className={sectionLabelCls}>Client Status</p>
                 <p className="mb-3 text-[12px] text-gray-500">
-                  Repeat client sets the starting margin. Client discount is separate and does not change that margin.
+                  Repeat client sets the starting margin. Its discount is a separate percent and reduces the client’s pre-VAT price.
                 </p>
                 <div className={`mb-7 flex items-center justify-between rounded-[10px] border border-[#e3e6e4] p-4 ${prefilledKeys.has('repeatClient') ? PREFILL_INPUT_CLS : ''}`}>
                   <div>
                     <p className="text-[13px] font-semibold text-gray-800">Repeat Client</p>
-                    <p className="text-[12px] text-gray-400">Starting target margin is 15% instead of 25%. This does not apply a discount.</p>
+                    <p className="text-[12px] text-gray-400">Starting target margin is 15% instead of 25%. Enter the repeat discount below when one applies.</p>
                   </div>
                   <button
                     type="button"
@@ -1770,7 +1779,7 @@ export function Forms() {
                 <div className={`mb-7 flex items-center justify-between rounded-[10px] border border-[#e3e6e4] p-4 ${prefilledKeys.has('applyClientDiscount') ? PREFILL_INPUT_CLS : ''}`}>
                   <div>
                     <p className="text-[13px] font-semibold text-gray-800">Apply Client Discount</p>
-                    <p className="text-[12px] text-gray-400">Takes this % off WEOTT margin. The client pre-VAT total and VAT stay as priced.</p>
+                    <p className="text-[12px] text-gray-400">Discretionary. Takes this % of the pre-VAT total off profit. The client price stays as priced.</p>
                   </div>
                   <button
                     type="button"
@@ -1788,7 +1797,7 @@ export function Forms() {
                 <div className={`mb-7 flex items-center justify-between rounded-[10px] border border-[#e3e6e4] p-4 ${prefilledKeys.has('agentReferral') ? PREFILL_INPUT_CLS : ''}`}>
                   <div>
                     <p className="text-[13px] font-semibold text-gray-800">Agent Referral</p>
-                    <p className="text-[12px] text-gray-400">Takes this % of the pre-VAT client total off WEOTT profit. The client total stays as priced.</p>
+                    <p className="text-[12px] text-gray-400">Takes this % of the pre-VAT total, after any repeat discount, off profit. The client price stays as priced.</p>
                   </div>
                   <button
                     type="button"
@@ -1805,11 +1814,11 @@ export function Forms() {
 
                 <p className={sectionLabelCls}>Totals &amp; margin</p>
                 <p className="mb-3 text-[11.5px] text-gray-400">
-                  After Sections 1–13 (previous step): Cost Mother rates → contingency {(CONTINGENCY_RATE * 100).toFixed(2)}% → margin. Discount is a percent of that margin, then commission is a percent of the pre-VAT client total. Both come off profit. VAT stays on the client total.
+                  After Sections 1–13: Cost Mother rates, then contingency {(CONTINGENCY_RATE * 100).toFixed(2)}%, then margin. A repeat-client discount reduces the client pre-VAT price. A client discount and agent commission come off profit and do not change that price. Commission uses the price after the repeat discount.
                   {ratesNote ? ` ${ratesNote}` : ''}
                 </p>
 
-                <div className="mb-5 grid grid-cols-3 gap-4">
+                <div className="mb-5 grid grid-cols-2 gap-4">
                   <div>
                     <label className={fieldLabelCls}>Target Margin %</label>
                     <input
@@ -1822,6 +1831,31 @@ export function Forms() {
                       placeholder={data.repeatClient ? '15' : '25'}
                       className={fieldCls('marginPercent')}
                     />
+                  </div>
+                  <div>
+                    <label className={fieldLabelCls}>Repeat Client Discount %</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.5}
+                      value={data.repeatDiscountPercent}
+                      onChange={(e) => {
+                        set('repeatDiscountPercent', e.target.value);
+                        set('applyRepeatDiscount', e.target.value.trim() !== '');
+                      }}
+                      placeholder={data.repeatClient ? 'Enter discount %' : '0'}
+                      disabled={!data.repeatClient}
+                      className={`${fieldCls('repeatDiscountPercent')} ${!data.repeatClient ? 'opacity-50' : ''}`}
+                    />
+                    {data.repeatClient && !String(data.repeatDiscountPercent || '').trim() ? (
+                      <p className="mt-1 text-[11.5px] font-semibold text-[#E22A12]">Enter discount %</p>
+                    ) : null}
+                    {prefilledKeys.has('discountFromLeadNotes') && String(data.repeatDiscountPercent || '').trim() ? (
+                      <p className="mt-1 text-[11.5px] font-semibold text-blue-800">
+                        Auto-applied {data.repeatDiscountPercent}% from lead notes
+                      </p>
+                    ) : null}
                   </div>
                   <div>
                     <label className={fieldLabelCls}>Client Discount % (If applicable)</label>
@@ -1965,6 +1999,9 @@ export function Forms() {
                         ...(fin.discountAmount > 0
                           ? ([[`Repeat Client Discount (${(fin.discountPercent * 100).toFixed(1)}%)`, -fin.discountAmount]] as [string, number][])
                           : []),
+                        ...(fin.clientDiscountAmount > 0
+                          ? ([[`Client Discount (${(fin.clientDiscountPercent * 100).toFixed(1)}%)`, -fin.clientDiscountAmount]] as [string, number][])
+                          : []),
                         ...(fin.commissionAmount > 0
                           ? ([[`Agent Commission (${(fin.commissionPercent * 100).toFixed(1)}%)`, fin.commissionAmount]] as [string, number][])
                           : []),
@@ -2080,6 +2117,9 @@ export function Forms() {
                       [`Margin (${(fin.margin * 100).toFixed(1)}%)`, fin.marginAmount],
                       ...(fin.discountAmount > 0
                         ? ([[`Repeat Client Discount (${(fin.discountPercent * 100).toFixed(1)}%)`, -fin.discountAmount]] as [string, number][])
+                        : []),
+                      ...(fin.clientDiscountAmount > 0
+                        ? ([[`Client Discount (${(fin.clientDiscountPercent * 100).toFixed(1)}%)`, -fin.clientDiscountAmount]] as [string, number][])
                         : []),
                       [
                         `Agent Commission${fin.commissionPercent > 0 ? ` (${(fin.commissionPercent * 100).toFixed(1)}%)` : ''}`,
@@ -2701,7 +2741,10 @@ export function Forms() {
                       ['Total to WEOTT', fin.baseCost],
                       [`Margin (${(fin.margin * 100).toFixed(1)}%)`, fin.marginAmount],
                       ...(fin.discountAmount > 0
-                        ? ([[`Discount`, -fin.discountAmount]] as [string, number][])
+                        ? ([[`Repeat discount`, -fin.discountAmount]] as [string, number][])
+                        : []),
+                      ...(fin.clientDiscountAmount > 0
+                        ? ([[`Client discount`, -fin.clientDiscountAmount]] as [string, number][])
                         : []),
                       ...(fin.commissionAmount > 0
                         ? ([[`Commission`, fin.commissionAmount]] as [string, number][])

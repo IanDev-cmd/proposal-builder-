@@ -660,6 +660,13 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
     repName: lead.assignedRep || lead.preparedBy || '',
   });
 
+  const writtenDiscount =
+    noteFinance.discountPercent != null && noteFinance.discountPercent > 0
+      ? String(noteFinance.discountPercent)
+      : sheetTargets?.discountPercent != null && sheetTargets.discountPercent > 0
+        ? String(sheetTargets.discountPercent)
+        : '';
+
   const data = {
     ...init,
     source: source || init.source,
@@ -677,15 +684,10 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
     returnTime: schedule.returnTime,
     menuType,
     marginPercent,
-    discountPercent:
-      noteFinance.discountPercent != null && noteFinance.discountPercent > 0
-        ? String(noteFinance.discountPercent)
-        : sheetTargets?.discountPercent != null && sheetTargets.discountPercent > 0
-          ? String(sheetTargets.discountPercent)
-          : '',
-    applyClientDiscount:
-      (noteFinance.discountPercent != null && noteFinance.discountPercent > 0) ||
-      (sheetTargets?.discountPercent != null && sheetTargets.discountPercent > 0),
+    repeatDiscountPercent: repeatClient ? writtenDiscount : '',
+    applyRepeatDiscount: repeatClient && writtenDiscount !== '',
+    discountPercent: repeatClient ? '' : writtenDiscount,
+    applyClientDiscount: !repeatClient && writtenDiscount !== '',
     commissionPercent,
     selectedLineIds,
     bespokeLines,
@@ -731,7 +733,11 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
   if (menuType.length) prefilledKeys.add('menuType');
   if (marginPercent) prefilledKeys.add('marginPercent');
   const discountFromNotes = noteFinance.discountPercent != null && noteFinance.discountPercent > 0;
-  if (String((data as { discountPercent?: string }).discountPercent || '').trim()) {
+  if (repeatClient && writtenDiscount) {
+    prefilledKeys.add('repeatDiscountPercent');
+    prefilledKeys.add('applyRepeatDiscount');
+    if (discountFromNotes) prefilledKeys.add('discountFromLeadNotes');
+  } else if (writtenDiscount) {
     prefilledKeys.add('discountPercent');
     prefilledKeys.add('applyClientDiscount');
     if (discountFromNotes) prefilledKeys.add('discountFromLeadNotes');

@@ -56,14 +56,15 @@ export function formatClockLabel(t?: string): string {
 
 /**
  * Billable event hours: departure → disembarkation.
- * Embarkation buffer (boarding before departure) is complimentary and not billed.
- * Return is inside the window; official end is when disembarkation finishes.
+ * Embarkation is 15 minutes before departure and is not part of the duration.
+ * A timed event keeps its real length. There is no 4-hour billing floor.
+ * Unreadable or inverted clocks bill 0 hours rather than inventing a duration.
  */
 export function itineraryHours(opts: TimingFields): number {
   const start = toMin(opts.departure) ?? toMin(opts.embarkation);
   const finish = toMin(opts.disembarkation) ?? toMin(opts.returnTime);
-  if (start == null || finish == null || finish <= start) return 4;
-  return Math.max(1, Math.round(((finish - start) / 60) * 100) / 100);
+  if (start == null || finish == null || finish <= start) return 0;
+  return Math.round(((finish - start) / 60) * 100) / 100;
 }
 
 export function buildItineraryProposalBlock(opts: TimingFields): {

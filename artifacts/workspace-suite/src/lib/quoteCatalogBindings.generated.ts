@@ -696,7 +696,7 @@ export const GENERATED_TAXONOMY = {
       "id": "entertainment_dessert_treat_table_combination_of_sweet_and_dessert_treats",
       "section": "entertainment",
       "label": "Dessert Treat Table (Combination of sweet and dessert treats)",
-      "multiplier": "hours",
+      "multiplier": "guests",
       "aliases": [
         "Dessert Treat Table (Combination of sweet and dessert treats)"
       ]
@@ -705,7 +705,7 @@ export const GENERATED_TAXONOMY = {
       "id": "entertainment_wine_tasting",
       "section": "entertainment",
       "label": "Wine Tasting",
-      "multiplier": "hours",
+      "multiplier": "guests",
       "aliases": [
         "Wine Tasting"
       ]
@@ -1098,7 +1098,7 @@ export const GENERATED_TAXONOMY = {
       "id": "staff_videographer",
       "section": "staff",
       "label": "Videographer",
-      "multiplier": "staff_hours",
+      "multiplier": "hours",
       "aliases": [
         "Videographer"
       ]
@@ -1107,7 +1107,7 @@ export const GENERATED_TAXONOMY = {
       "id": "staff_security_x_1",
       "section": "staff",
       "label": "Security x 1",
-      "multiplier": "staff_hours",
+      "multiplier": "hours",
       "aliases": [
         "Security x 1"
       ]

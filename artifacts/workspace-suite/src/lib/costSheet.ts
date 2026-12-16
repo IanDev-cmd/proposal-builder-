@@ -106,6 +106,12 @@ export function costSummaryRows(fin: ReturnType<typeof calcFinancials>): { label
       amount: -fin.discountAmount,
     });
   }
+  if (fin.clientDiscountAmount > 0) {
+    rows.push({
+      label: `Client Discount (${(fin.clientDiscountPercent * 100).toFixed(1)}%)`,
+      amount: -fin.clientDiscountAmount,
+    });
+  }
   if (fin.commissionAmount > 0) {
     rows.push({
       label: `Agent Commission (${(fin.commissionPercent * 100).toFixed(1)}%)`,

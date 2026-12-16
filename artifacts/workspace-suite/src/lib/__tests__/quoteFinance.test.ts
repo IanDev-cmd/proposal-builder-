@@ -52,7 +52,7 @@ describe('quoteFinance formulas', () => {
     expect(coordinator?.staffBuffer).toBeUndefined();
   });
 
-  it('bills a short event at the 4 hour minimum and adds staff buffers', () => {
+  it('bills a short event for its real hours and still adds staff buffers', () => {
     expect(eventHours(form())).toBe(2);
     const section = calcSectionLines(
       form({
@@ -64,8 +64,16 @@ describe('quoteFinance formulas', () => {
     );
     const manager = section.lines.find((line) => line.id === 'staff_event_manager_in_house_member_of_team');
     const coordinator = section.lines.find((line) => line.id === 'staff_event_coordinator_in_house_member_of_team');
-    expect(manager?.multiplier).toBe(MIN_BILLABLE_HOURS + 4);
-    expect(coordinator?.multiplier).toBe(MIN_BILLABLE_HOURS + STAFF_HOURS_BUFFER);
+    expect(manager?.multiplier).toBe(2 + 4);
+    expect(coordinator?.multiplier).toBe(2 + STAFF_HOURS_BUFFER);
+    const lines = getQuoteLines();
+    expect(lines.find((line) => line.id === 'staff_videographer')?.multiplier).toBe('hours');
+    expect(lines.find((line) => line.id === 'staff_security_x_1')?.multiplier).toBe('hours');
+    expect(lines.find((line) => line.id === 'entertainment_wine_tasting')?.multiplier).toBe('guests');
+    expect(
+      lines.find((line) => line.id === 'entertainment_dessert_treat_table_combination_of_sweet_and_dessert_treats')
+        ?.multiplier,
+    ).toBe('guests');
   });
 
   it('applies 2.25% contingency and 20% VAT, with client totals in whole pounds', () => {
@@ -88,7 +96,7 @@ describe('quoteFinance formulas', () => {
     expect(Number.isInteger(fin.grand)).toBe(true);
   });
 
-  it('applies a discretionary discount on the new-client 25% margin', () => {
+  it('takes a discretionary client discount off profit and leaves the client price', () => {
     const fin = calcFinancials(
       form({
         selectedLineIds: [],
@@ -98,14 +106,16 @@ describe('quoteFinance formulas', () => {
         repeatClient: false,
         applyClientDiscount: true,
         discountPercent: '5',
+        repeatDiscountPercent: '',
       }),
     );
     expect(fin.margin).toBe(0.25);
     expect(fin.marginAmount).toBe(2500);
-    expect(fin.discountAmount).toBe(125);
+    expect(fin.clientDiscountAmount).toBe(625);
+    expect(fin.discountAmount).toBe(0);
     expect(fin.costToClient).toBe(12500);
     expect(fin.costToClient).toBe(fin.costToClientBeforeDiscount);
-    expect(fin.updatedProfit).toBe(fin.marginAmount - fin.discountAmount);
+    expect(fin.updatedProfit).toBe(fin.marginAmount - fin.clientDiscountAmount);
   });
 
   it('ignores a leftover discount percent when the client discount toggle is off', () => {
@@ -158,10 +168,30 @@ describe('quoteFinance formulas', () => {
     });
     expect(fin.margin).toBe(0.25);
     expect(fin.marginAmount).toBe(2500);
-    expect(fin.discountAmount).toBe(125);
+    expect(fin.clientDiscountAmount).toBe(625);
   });
 
-  it('takes a repeat-client discount off WEOTT margin and leaves the client total', () => {
+  it('reduces the client pre-VAT price by the repeat-client discount', () => {
+    const fin = calcFinancials(
+      form({
+        selectedLineIds: [],
+        totalCost: '8000',
+        baseCostAuto: false,
+        marginPercent: '25',
+        repeatClient: true,
+        repeatDiscountPercent: '10',
+      }),
+    );
+    expect(fin.marginAmount).toBe(2000);
+    expect(fin.costToClientBeforeDiscount).toBe(10000);
+    expect(fin.discountAmount).toBe(1000);
+    expect(fin.costToClient).toBe(9000);
+    expect(fin.vat).toBe(1800);
+    expect(fin.grand).toBe(10800);
+    expect(fin.updatedProfit).toBe(1000);
+  });
+
+  it('keeps a stored repeat-client percent on the old field as a price cut', () => {
     const fin = calcFinancials(
       form({
         selectedLineIds: [],
@@ -173,31 +203,30 @@ describe('quoteFinance formulas', () => {
       }),
     );
     expect(fin.marginAmount).toBe(1338);
-    expect(fin.discountAmount).toBe(67);
-    expect(fin.costToClient).toBe(10256);
-    expect(fin.costToClient).toBe(fin.costToClientBeforeDiscount);
-    expect(fin.vat).toBe(2051);
-    expect(fin.grand).toBe(12307);
+    expect(fin.discountAmount).toBe(513);
+    expect(fin.costToClient).toBe(9743);
+    expect(fin.vat).toBe(1949);
+    expect(fin.grand).toBe(11692);
     expect(fin.updatedProfit).toBe(fin.marginAmount - fin.discountAmount);
   });
 
-  it('takes a blank agent commission as 10% of the pre-VAT client total, after the discount', () => {
+  it('calculates agent commission on the pre-VAT total after the repeat discount', () => {
     const fin = calcFinancials(
       form({
         selectedLineIds: [],
-        totalCost: '8918.04',
+        totalCost: '8000',
         baseCostAuto: false,
-        marginPercent: '15',
+        marginPercent: '25',
         repeatClient: true,
-        discountPercent: '5',
+        repeatDiscountPercent: '10',
         agentReferral: true,
         commissionPercent: '',
       }),
     );
-    expect(fin.costToClient).toBe(10256);
-    expect(fin.vat).toBe(2051);
-    expect(fin.commissionAmount).toBe(pound(10256 * 0.1));
-    expect(fin.updatedProfit).toBe(fin.marginAmount - fin.discountAmount - fin.commissionAmount);
+    expect(fin.costToClient).toBe(9000);
+    expect(fin.vat).toBe(1800);
+    expect(fin.commissionAmount).toBe(900);
+    expect(fin.updatedProfit).toBe(100);
   });
 
   it('keeps line money at 2 decimal places and rounds client pounds half away from zero via Math.round', () => {

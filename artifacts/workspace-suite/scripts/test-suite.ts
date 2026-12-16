@@ -447,12 +447,12 @@ const grossDiscount = calcFinancials({
   discountPercent: '5',
   agentReferral: false,
 });
-check('unit 5% discount leaves the 25% margin', grossDiscount.marginAmount === 2500);
-check('unit 5% discount is 5% of the WEOTT margin', grossDiscount.discountAmount === 125);
-check('unit 5% discount leaves the client total', grossDiscount.costToClient === 12500);
+check('unit 5% repeat discount leaves the 25% margin', grossDiscount.marginAmount === 2500);
+check('unit 5% repeat discount is 5% of the pre-VAT package', grossDiscount.discountAmount === 625);
+check('unit 5% repeat discount reduces the client total', grossDiscount.costToClient === 11875);
 check(
-  'unit discount stays off the client total',
-  grossDiscount.costToClient === grossDiscount.costToClientBeforeDiscount &&
+  'unit repeat discount reduces the client total and VAT follows',
+  grossDiscount.costToClient === grossDiscount.costToClientBeforeDiscount - grossDiscount.discountAmount &&
     grossDiscount.updatedProfit === grossDiscount.marginAmount - grossDiscount.discountAmount &&
     grossDiscount.grand === grossDiscount.costToClient + grossDiscount.vat,
 );
@@ -467,12 +467,12 @@ const commissionOnClient = calcFinancials({
   commissionPercent: '',
 });
 check(
-  'unit blank agent commission is 10% of the pre-VAT client total',
-  commissionOnClient.costToClient === 12500 && commissionOnClient.commissionAmount === 1250,
+  'unit blank agent commission is 10% of the pre-VAT total after the repeat discount',
+  commissionOnClient.costToClient === 11875 && commissionOnClient.commissionAmount === 1188,
 );
 check(
-  'unit discount then commission come off profit',
-  commissionOnClient.updatedProfit === 2500 - 125 - 1250,
+  'unit repeat discount then commission come off profit',
+  commissionOnClient.updatedProfit === 2500 - 625 - 1188,
 );
 
 setLiveCatalogLines([

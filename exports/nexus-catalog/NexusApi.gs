@@ -121,7 +121,7 @@ function route_(req) {
     if (req._emptyBody || req._method === 'POST') {
       return failure_('LeadDataFetch', 'empty or non-JSON request body', 400);
     }
-    return { ok: true, service: 'NexusApi', actions: ['health', 'LeadDataFetch', 'CostRatesFetch'] };
+    return { ok: true, service: 'NexusApi', actions: ['health', 'LeadDataFetch', 'CostRatesFetch', 'FinanceCheck'] };
   }
   if (action === 'health') {
     return { ok: true, service: 'NexusApi' };
@@ -129,6 +129,7 @@ function route_(req) {
   try {
     if (action === 'LeadDataFetch') return handleLeadDataFetch_(req);
     if (action === 'CostRatesFetch') return handleCostRatesFetch_(req);
+    if (action === 'FinanceCheck') return checkQuoteFinance_(req);
     return failure_('NexusApi', 'Unknown action: ' + action, 404);
   } catch (err) {
     return failure_(action || 'NexusApi', String(err && err.message ? err.message : err), 500);

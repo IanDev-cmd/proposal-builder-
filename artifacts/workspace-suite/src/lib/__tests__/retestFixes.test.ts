@@ -218,11 +218,12 @@ describe('lead periods', () => {
       [],
       { skipGoldPlaybook: true },
     );
-    expect((written.data as { discountPercent?: string }).discountPercent).toBe('5');
-    expect((written.data as { applyClientDiscount?: boolean }).applyClientDiscount).toBe(true);
+    expect((written.data as { repeatDiscountPercent?: string }).repeatDiscountPercent).toBe('5');
+    expect((written.data as { applyRepeatDiscount?: boolean }).applyRepeatDiscount).toBe(true);
+    expect((written.data as { discountPercent?: string }).discountPercent).toBe('');
     expect((written.data as { repeatClient?: boolean }).repeatClient).toBe(true);
-    expect(written.prefilledKeys.has('discountPercent')).toBe(true);
-    expect(written.prefilledKeys.has('applyClientDiscount')).toBe(true);
+    expect(written.prefilledKeys.has('repeatDiscountPercent')).toBe(true);
+    expect(written.prefilledKeys.has('discountFromLeadNotes')).toBe(true);
 
     const blank = buildLeadPrefill(
       {
@@ -237,11 +238,11 @@ describe('lead periods', () => {
       [],
       { skipGoldPlaybook: true },
     );
-    expect((blank.data as { discountPercent?: string }).discountPercent).toBe('');
-    expect((blank.data as { applyClientDiscount?: boolean }).applyClientDiscount).toBe(false);
+    expect((blank.data as { repeatDiscountPercent?: string }).repeatDiscountPercent).toBe('');
+    expect((blank.data as { applyRepeatDiscount?: boolean }).applyRepeatDiscount).toBe(false);
     expect((blank.data as { repeatClient?: boolean }).repeatClient).toBe(true);
-    expect(blank.prefilledKeys.has('discountPercent')).toBe(false);
-    expect(blank.prefilledKeys.has('applyClientDiscount')).toBe(false);
+    expect(blank.prefilledKeys.has('repeatDiscountPercent')).toBe(false);
+    expect(blank.prefilledKeys.has('discountFromLeadNotes')).toBe(false);
   });
 
   it('turns on a written discount for a new client without marking them repeat', () => {
@@ -278,7 +279,7 @@ describe('lead periods', () => {
         [],
         { skipGoldPlaybook: true },
       );
-      expect((written.data as { discountPercent?: string }).discountPercent).toBe('5');
+      expect((written.data as { repeatDiscountPercent?: string }).repeatDiscountPercent).toBe('5');
     }
   });
 });

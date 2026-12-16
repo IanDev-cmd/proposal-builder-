@@ -1,21 +1,25 @@
 /**
- * Quote finance — Quote Builder 2026 formulas (live sheet, not guessed).
+ * Quote finance — locked to Meera's email rules (16 Dec 2026), not the raw sheet cell.
  *
- * Hours: departure → disembarkation; embark buffer is not billed; min 4.
- * YES line = Cost Mother SUMIFS(vessel, weekly, day, group) × multiplier:
- *   vessel / BG music / CONTIGENCY STAFF / Additional Chefs × 2 → × billed hours
- *   menus / cutlery / prosecco / disposable tableware / onboard wifi → × guests
- *   unlimited drinks (incl. prosecco) → × guests × billed hours
+ * Hours: departure → disembarkation. Embarkation is not billed. No 4-hour floor.
+ * YES line = Cost Mother rate × multiplier on those real hours:
+ *   vessel / BG music / contingency staff / additional chefs / videographer / security → × hours
+ *   menus / cutlery / prosecco / wifi / dessert treat table / wine tasting → × guests
+ *   unlimited drinks (incl. prosecco) → × guests × hours
  *   event decor / table linen → × tables
- *   delivery, own food, WP Runner, in-house set fees, admin → set (no hours)
- *   Event Manager (in house) → × (billed + 4)
- *   Event Coordinator, chefs, catering assistants, wild CA → × (billed + 3)
- * Contingency D182 = SUM(D21:D179) * 0.0225; WEOTT D184 = SUM(D21:D182).
- * Margin C186 typed; D186 = C186*D184; D187 = D184+D186; VAT = 0.2*D187; Inc VAT = D187+D188.
- * WEOTT / line items stay 2dp. Client-facing margin, cost-to-client, VAT, grand round to nearest pound.
+ *   delivery, own food, set fees, admin → set
+ *   Event Manager → × (hours + 4)
+ *   Event Coordinator, chefs, catering assistants → × (hours + 3)
+ * Contingency = subtotal × 0.0225. WEOTT cost stays in pence.
+ * Margin, client pre-VAT, VAT and grand total round to the nearest pound.
+ *
+ * Repeat-client discount reduces the client pre-VAT price.
+ * Client discount and agent commission come off profit only.
+ * Commission is a percent of the pre-VAT total after the repeat discount.
  *
  * Rates: live Cost Mother catalog, or the 2026 snapshot when that catalog has not loaded.
  * Flask /generate must NOT recalculate — pass-through only.
+ * The independent check is Finance.gs. It emails the developer. It does not toast.
  */
 
 import {
@@ -82,8 +86,15 @@ export type QuoteFormInput = {
   menuType: string[];
   repeatClient: boolean;
   /**
-   * Discretionary client discount. Independent of repeatClient.
-   * Missing on older saved quotes: a repeat client still applies discountPercent.
+   * Repeat-client discount. Reduces the client pre-VAT price.
+   * The repeat-client switch is the master: off ignores a leftover percent.
+   * Older quotes stored this percent in discountPercent. That still counts
+   * when repeatDiscountPercent was never saved.
+   */
+  applyRepeatDiscount?: boolean;
+  repeatDiscountPercent?: string;
+  /**
+   * Discretionary client discount. Off profit only. Does not change the client price.
    * Explicit false ignores any leftover discountPercent.
    */
   applyClientDiscount?: boolean;
@@ -113,11 +124,26 @@ export type QuoteFormInput = {
    * When set, that label uses the override instead of rate × multiplier.
    */
   lineAmountOverrides?: Record<string, number>;
-  /** Client discount as a percent of WEOTT margin (0–100). Taken off profit only when the discount switch is on. */
+  /** Discretionary client discount (0–100). Percent of the post-repeat pre-VAT total, off profit only. */
   discountPercent?: string;
-  /** Agent commission as a percent of the pre-VAT client total (0–100). Taken off profit only. */
+  /** Agent commission (0–100). Percent of the post-repeat pre-VAT total, off profit only. Blank while the agent switch is on is 10%. */
   commissionPercent?: string;
 };
+
+/**
+ * Cost Mother bills these by the hour. The catalogue had them on the staff buffer.
+ * Videographer and Security stay on hours. Dessert table and wine tasting stay on guests.
+ */
+const LOCKED_LINE_MULTIPLIER: Record<string, CatalogLine['multiplier']> = {
+  staff_videographer: 'hours',
+  staff_security_x_1: 'hours',
+  entertainment_dessert_treat_table_combination_of_sweet_and_dessert_treats: 'guests',
+  entertainment_wine_tasting: 'guests',
+};
+
+function lineMultiplier(line: CatalogLine): CatalogLine['multiplier'] {
+  return LOCKED_LINE_MULTIPLIER[line.id] ?? line.multiplier;
+}
 
 export function isEventDateTbc(eventDate: string, dateFlexible?: boolean): boolean {
   if (dateFlexible) return true;
@@ -159,17 +185,16 @@ export function resolveSelectedLineIds(data: QuoteFormInput): string[] {
 }
 
 function multiplierValue(line: CatalogLine, hours: number, guests: number, tables: number): number {
-  const billable = Math.max(hours, MIN_BILLABLE_HOURS);
-  switch (line.multiplier) {
+  switch (lineMultiplier(line)) {
     case 'vessel_hours':
     case 'hours':
-      return billable;
+      return hours;
     case 'staff_hours':
-      return billable + (line.staffBuffer ?? STAFF_HOURS_BUFFER);
+      return hours + (line.staffBuffer ?? STAFF_HOURS_BUFFER);
     case 'guests':
       return guests;
     case 'guests_hours':
-      return guests * billable;
+      return guests * hours;
     case 'tables':
       return Math.max(0, tables);
     case 'set':
@@ -377,63 +402,119 @@ export function marginRateFor(data: QuoteFormInput): number {
 }
 
 /**
- * Client discount. One switch:
- * 'profit' — percent of WEOTT margin, taken off updated profit only. Client pre-VAT total and VAT stay put.
- * 'client' — that same amount also reduces the client total, and VAT follows it.
- * Leave this on 'profit'.
- */
-export const DISCOUNT_RULE: 'profit' | 'client' = 'profit';
-
-/**
- * Older quotes stored the discount on repeatClient. A missing flag keeps that.
- * An explicit false does not, so a repeat client can have the discount turned off.
+ * Older quotes stored the repeat-client discount in discountPercent and had no
+ * repeatDiscountPercent key. Opening one moves that percent onto the price cut.
+ * A quote that already has the new field keeps a discretionary client discount separate.
  */
 export function coerceApplyClientDiscount<T extends Record<string, unknown>>(data: T): T {
-  if (typeof data.applyClientDiscount === 'boolean') return data;
-  if (!('repeatClient' in data)) return data;
-  return { ...data, applyClientDiscount: Boolean(data.repeatClient) };
+  const ownsRepeat = Object.prototype.hasOwnProperty.call(data, 'repeatDiscountPercent');
+  const oldPct = String(data.discountPercent ?? '').trim();
+  if (data.repeatClient && oldPct && !ownsRepeat && data.applyClientDiscount !== false) {
+    return {
+      ...data,
+      applyRepeatDiscount: true,
+      repeatDiscountPercent: oldPct,
+      applyClientDiscount: false,
+      discountPercent: '',
+    };
+  }
+  return data;
+}
+
+function typedPercent(raw: string | undefined): number | null {
+  if (raw == null || String(raw).trim() === '') return null;
+  const n = parseFloat(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(100, Math.max(0, n)) / 100;
+}
+
+function resolveAdjustments(data: QuoteFormInput): {
+  repeatPct: number;
+  clientPct: number;
+  commissionPct: number;
+} {
+  const ownsRepeat = Object.prototype.hasOwnProperty.call(data, 'repeatDiscountPercent');
+  const repeatField = typedPercent(data.repeatDiscountPercent);
+  const discountField = typedPercent(data.discountPercent);
+  const useLegacy =
+    Boolean(data.repeatClient) &&
+    !ownsRepeat &&
+    data.applyClientDiscount !== false &&
+    data.applyRepeatDiscount !== false &&
+    discountField != null;
+  const repeatOn =
+    Boolean(data.repeatClient) && data.applyRepeatDiscount !== false && (repeatField != null || useLegacy);
+  const repeatPct = repeatOn ? (repeatField ?? (useLegacy ? discountField : 0) ?? 0) : 0;
+  const clientPct = !useLegacy && data.applyClientDiscount === true ? discountField ?? 0 : 0;
+  const explicitCommission = typedPercent(data.commissionPercent);
+  const commissionPct = !data.agentReferral ? 0 : explicitCommission != null ? explicitCommission : 0.1;
+  return { repeatPct, clientPct, commissionPct };
+}
+
+/** Nearest-pound client stack. Finance.gs repeats this arithmetic on its own. */
+export function settleClientTotals(input: {
+  weottCost: number;
+  marginRate: number;
+  repeatPct: number;
+  clientPct: number;
+  commissionPct: number;
+}) {
+  const weottCost = money(input.weottCost);
+  const marginAmount = pound(weottCost * input.marginRate);
+  const packagePreVat = pound(weottCost + marginAmount);
+  const repeatDiscountAmount = pound(packagePreVat * input.repeatPct);
+  const costToClient = packagePreVat - repeatDiscountAmount;
+  const clientDiscountAmount = pound(costToClient * input.clientPct);
+  const commissionAmount = pound(costToClient * input.commissionPct);
+  const updatedProfit = marginAmount - repeatDiscountAmount - clientDiscountAmount - commissionAmount;
+  const vat = pound(costToClient * VAT_RATE);
+  const grand = costToClient + vat;
+  return {
+    weottCost,
+    marginAmount,
+    packagePreVat,
+    repeatDiscountAmount,
+    costToClient,
+    clientDiscountAmount,
+    commissionAmount,
+    updatedProfit,
+    vat,
+    grand,
+  };
 }
 
 export function calcFinancials(data: QuoteFormInput) {
   const breakdown = calcBaseCostBreakdown(data);
-  // R184 Total Cost (to WEOTT) = Sections 1–13 + contingency. Manual totalCost overrides that total.
+  // Total cost to WEOTT = Sections 1–13 + contingency. A typed totalCost overrides that total.
   const autoTotal = breakdown.total;
   const manual = parseFloat(data.totalCost);
   const honorManual = data.baseCostAuto !== true && String(data.totalCost ?? '').trim() !== '';
   const weottRaw = honorManual && Number.isFinite(manual) ? Number(manual) : autoTotal;
 
   const margin = marginRateFor(data);
-  const weottCost = money(weottRaw);
-  // Margin is WEOTT × the entered %. A client discount does not change it.
-  const marginAmount = pound(weottCost * margin);
-  const costToClientBeforeDiscount = pound(weottCost + marginAmount);
-
-  // Client-discount toggle is the master switch — leftover % is ignored when off.
-  // repeatClient only sets the 15% margin baseline. A missing flag keeps old saved quotes.
-  // The amount is a percent of WEOTT margin. DISCOUNT_RULE decides where it lands.
-  const discountPct = (data.applyClientDiscount ?? data.repeatClient)
-    ? Math.min(100, Math.max(0, parseFloat(data.discountPercent || '') || 0)) / 100
-    : 0;
-  const discountAmount = pound(marginAmount * discountPct);
-  const costToClient =
-    DISCOUNT_RULE === 'client'
-      ? pound(costToClientBeforeDiscount - discountAmount)
-      : costToClientBeforeDiscount;
-
-  // Agent-referral toggle is the master switch. When on and the box is blank, default 10%.
-  const explicitCommission = data.commissionPercent?.trim()
-    ? Math.min(100, Math.max(0, parseFloat(data.commissionPercent) || 0)) / 100
-    : null;
-  const effectiveCommission = !data.agentReferral
-    ? 0
-    : explicitCommission != null
-      ? explicitCommission
-      : 0.1;
-  const commissionAmount = pound(costToClient * effectiveCommission);
-  const updatedProfit = marginAmount - discountAmount - commissionAmount;
-
-  const vat = pound(costToClient * VAT_RATE);
-  const grand = costToClient + vat;
+  const adjustments = resolveAdjustments(data);
+  const settled = settleClientTotals({
+    weottCost: weottRaw,
+    marginRate: margin,
+    repeatPct: adjustments.repeatPct,
+    clientPct: adjustments.clientPct,
+    commissionPct: adjustments.commissionPct,
+  });
+  const {
+    weottCost,
+    marginAmount,
+    packagePreVat: costToClientBeforeDiscount,
+    repeatDiscountAmount: discountAmount,
+    costToClient,
+    clientDiscountAmount,
+    commissionAmount,
+    updatedProfit,
+    vat,
+    grand,
+  } = settled;
+  const discountPct = adjustments.repeatPct;
+  const clientDiscountPct = adjustments.clientPct;
+  const effectiveCommission = adjustments.commissionPct;
   const guests = parseFloat(data.guestCount) || 0;
   const costPerGuestExc = guests > 0 ? money(costToClient / guests) : 0;
   const costPerGuestInc = guests > 0 ? money(grand / guests) : 0;
@@ -450,6 +531,8 @@ export function calcFinancials(data: QuoteFormInput) {
     costToClientBeforeDiscount,
     discountPercent: discountPct,
     discountAmount,
+    clientDiscountPercent: clientDiscountPct,
+    clientDiscountAmount,
     commissionPercent: effectiveCommission,
     commissionAmount,
     updatedProfit,
@@ -670,6 +753,8 @@ export function buildStargtmPayload(opts: {
       costToClientBeforeDiscount: fin.costToClientBeforeDiscount,
       discountPercent: fin.discountPercent,
       discountAmount: fin.discountAmount,
+      clientDiscountPercent: fin.clientDiscountPercent,
+      clientDiscountAmount: fin.clientDiscountAmount,
       commissionPercent: fin.commissionPercent,
       commissionAmount: fin.commissionAmount,
       updatedProfit: fin.updatedProfit,
