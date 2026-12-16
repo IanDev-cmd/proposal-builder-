@@ -11,14 +11,12 @@ import { fileURLToPath } from 'url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourcePath = path.join(root, 'exports/nexus-catalog/catalogueTaxonomy.json');
-const suiteJson = path.join(root, 'artifacts/workspace-suite/src/lib/assets/catalogueTaxonomy.json');
 const catalogPath = path.join(root, 'artifacts/workspace-suite/src/lib/quoteBuilderCatalog.ts');
 const bindingsPath = path.join(
   root,
   'artifacts/workspace-suite/src/lib/quoteCatalogBindings.generated.ts',
 );
 const payloadPath = path.join(root, 'artifacts/pdf-engine/payload_schema.py');
-const pythonPath = path.join(root, 'artifacts/pdf-engine/catalogue_constants.py');
 const gasPath = path.join(root, 'exports/nexus-catalog/NexusCatalogTaxonomy.gs');
 
 const FINANCIAL_DEFAULTS = {
@@ -80,8 +78,6 @@ const taxonomy = {
 
 const json = `${JSON.stringify(doc, null, 2)}\n`;
 fs.writeFileSync(sourcePath, json);
-fs.mkdirSync(path.dirname(suiteJson), { recursive: true });
-fs.writeFileSync(suiteJson, json);
 
 const fin = doc.financial;
 const ts = `/** Generated from exports/nexus-catalog/catalogueTaxonomy.json. Do not edit. */
@@ -126,28 +122,6 @@ if (start < 0 || end < 0 || end < start) {
 const nextPayload =
   payload.slice(0, start) + generatedPy + payload.slice(end + '# END GENERATED CATALOGUE CONSTANTS'.length);
 fs.writeFileSync(payloadPath, nextPayload);
-
-fs.writeFileSync(
-  pythonPath,
-  `"""Generated re-exports. Assignments live in payload_schema.py. Do not edit."""
-
-from payload_schema import (
-    CONTINGENCY_RATE,
-    EVENT_MANAGER_HOURS_BUFFER,
-    MIN_BILLABLE_HOURS,
-    STAFF_HOURS_BUFFER,
-    VAT_RATE,
-)
-
-__all__ = [
-    "CONTINGENCY_RATE",
-    "EVENT_MANAGER_HOURS_BUFFER",
-    "MIN_BILLABLE_HOURS",
-    "STAFF_HOURS_BUFFER",
-    "VAT_RATE",
-]
-`,
-);
 
 fs.writeFileSync(
   gasPath,

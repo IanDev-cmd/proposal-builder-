@@ -2,7 +2,7 @@
 
 This file is the proof pack for Gemini (Google Sheets). Copy **section 5** into Gemini on the production workbook. Do not ask Gemini to write Enquiry totals.
 
-Engine source: `artifacts/workspace-suite/src/lib/quoteFinance.ts` + `src/lib/assets/catalogueTaxonomy.json`.  
+Engine source: `artifacts/workspace-suite/src/lib/quoteFinance.ts` + `exports/nexus-catalog/catalogueTaxonomy.json` (bound in `quoteCatalogBindings.generated.ts`).  
 Rates: live Cost Mother via Apps Script `CostRatesFetch` (`_Nexus Catalog`).  
 Flask /generate must not recalculate money.
 
