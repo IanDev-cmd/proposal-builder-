@@ -1,6 +1,6 @@
 FULL CODEBASE DUMP — IanDev-cmd/proposal-builder-
 Workspace: /agent/repos/proposal-builder-
-Branch: main
+Branch: refactor-new
 Scope: SPA artifacts/workspace-suite, Flask engine artifacts/pdf-engine, render.yaml, and other project source/config.
 Excluded: node_modules, .git, build output, binary assets, fonts, PDFs, images, prior dumps, and secret values.
 Note: a hardcoded team PIN that appears in tests/manual was replaced with [REDACTED_TEAM_PIN].
