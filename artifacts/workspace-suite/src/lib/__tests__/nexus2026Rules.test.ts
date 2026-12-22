@@ -62,8 +62,9 @@ describe('lead notes money tags', () => {
       ['Event Agency'],
       { skipGoldPlaybook: true },
     );
-    expect((written.data as { repeatDiscountPercent?: string }).repeatDiscountPercent).toBe('5');
-    expect(written.prefilledKeys.has('discountFromLeadNotes')).toBe(true);
+    expect((written.data as { repeatDiscountPercent?: string }).repeatDiscountPercent).toBe('');
+    expect((written.data as { applyRepeatDiscount?: boolean }).applyRepeatDiscount).toBe(false);
+    expect(written.prefilledKeys.has('discountFromLeadNotes')).toBe(false);
     expect((written.data as { commissionPercent?: string }).commissionPercent).toBe('10');
     expect(written.prefilledKeys.has('commissionFromLeadNotes')).toBe(true);
     expect((written.data as { bestTimeToCall?: string }).bestTimeToCall).toBe('After 6pm');

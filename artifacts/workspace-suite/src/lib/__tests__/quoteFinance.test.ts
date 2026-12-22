@@ -52,20 +52,46 @@ describe('quoteFinance formulas', () => {
     expect(coordinator?.staffBuffer).toBeUndefined();
   });
 
-  it('bills a short event for its real hours and still adds staff buffers', () => {
+  it('prices a 3-hour event with the 4-hour floor and keeps itinerary hours at 3', () => {
+    const short = form({
+      embarkation: '18:45',
+      departure: '19:00',
+      returnTime: '21:45',
+      disembarkation: '22:00',
+      selectedLineIds: [
+        'vessel_vessel_venue_hire',
+        'staff_event_coordinator_in_house_member_of_team',
+        'beverages_unlimited_drinks',
+      ],
+    });
+    expect(eventHours(short)).toBe(3);
+    const section = calcSectionLines(short);
+    expect(section.hours).toBe(4);
+    expect(section.lines.find((line) => line.id === 'vessel_vessel_venue_hire')?.multiplier).toBe(4);
+    expect(section.lines.find((line) => line.id === 'staff_event_coordinator_in_house_member_of_team')?.multiplier).toBe(
+      4 + STAFF_HOURS_BUFFER,
+    );
+    expect(section.lines.find((line) => line.id === 'beverages_unlimited_drinks')?.multiplier).toBe(50 * 4);
+  });
+
+  it('bills a short event for 4 hours and still adds staff buffers', () => {
     expect(eventHours(form())).toBe(2);
     const section = calcSectionLines(
       form({
         selectedLineIds: [
+          'vessel_vessel_venue_hire',
           'staff_event_manager_in_house_member_of_team',
           'staff_event_coordinator_in_house_member_of_team',
         ],
       }),
     );
+    expect(section.hours).toBe(4);
+    const vessel = section.lines.find((line) => line.id === 'vessel_vessel_venue_hire');
     const manager = section.lines.find((line) => line.id === 'staff_event_manager_in_house_member_of_team');
     const coordinator = section.lines.find((line) => line.id === 'staff_event_coordinator_in_house_member_of_team');
-    expect(manager?.multiplier).toBe(2 + 4);
-    expect(coordinator?.multiplier).toBe(2 + STAFF_HOURS_BUFFER);
+    expect(vessel?.multiplier).toBe(4);
+    expect(manager?.multiplier).toBe(4 + 4);
+    expect(coordinator?.multiplier).toBe(4 + STAFF_HOURS_BUFFER);
     const lines = getQuoteLines();
     expect(lines.find((line) => line.id === 'staff_videographer')?.multiplier).toBe('hours');
     expect(lines.find((line) => line.id === 'staff_security_x_1')?.multiplier).toBe('hours');
@@ -136,7 +162,7 @@ describe('quoteFinance formulas', () => {
     expect(fin.updatedProfit).toBe(fin.marginAmount);
   });
 
-  it('defaults a repeat client with no typed margin to 15%', () => {
+  it('keeps a repeat client with no typed margin at 25%', () => {
     expect(
       marginRateFor(
         form({
@@ -147,7 +173,7 @@ describe('quoteFinance formulas', () => {
           eventDate: '',
         }),
       ),
-    ).toBe(0.15);
+    ).toBe(0.25);
   });
 
   it('keeps a new client at 25% when a discount is on and no margin was typed', () => {
@@ -169,6 +195,27 @@ describe('quoteFinance formulas', () => {
     expect(fin.margin).toBe(0.25);
     expect(fin.marginAmount).toBe(2500);
     expect(fin.clientDiscountAmount).toBe(625);
+  });
+
+  it('keeps a repeat client at 25% and takes 10% off the pre-VAT package', () => {
+    const fin = calcFinancials(
+      form({
+        selectedLineIds: [],
+        totalCost: '8000',
+        baseCostAuto: false,
+        marginPercent: '',
+        eventType: '',
+        eventDate: '',
+        repeatClient: true,
+        applyRepeatDiscount: true,
+        repeatDiscountPercent: '10',
+      }),
+    );
+    expect(fin.margin).toBe(0.25);
+    expect(fin.marginAmount).toBe(2000);
+    expect(fin.costToClientBeforeDiscount).toBe(10000);
+    expect(fin.discountAmount).toBe(1000);
+    expect(fin.costToClient).toBe(9000);
   });
 
   it('reduces the client pre-VAT price by the repeat-client discount', () => {

@@ -1757,12 +1757,12 @@ export function Forms() {
               >
                 <p className={sectionLabelCls}>Client Status</p>
                 <p className="mb-3 text-[12px] text-gray-500">
-                  Repeat client sets the starting margin. Its discount is a separate percent and reduces the client’s pre-VAT price.
+                  Repeat client unlocks the repeat discount. Starting margin stays the standard 25% or the event minimum.
                 </p>
                 <div className={`mb-7 flex items-center justify-between rounded-[10px] border border-[#e3e6e4] p-4 ${prefilledKeys.has('repeatClient') ? PREFILL_INPUT_CLS : ''}`}>
                   <div>
                     <p className="text-[13px] font-semibold text-gray-800">Repeat Client</p>
-                    <p className="text-[12px] text-gray-400">Starting target margin is 15% instead of 25%. Enter the repeat discount below when one applies.</p>
+                    <p className="text-[12px] text-gray-400">Starting target margin stays 25%, or the event minimum. Enter the repeat discount below when one applies.</p>
                   </div>
                   <button
                     type="button"
@@ -1828,7 +1828,7 @@ export function Forms() {
                       step={0.5}
                       value={data.marginPercent}
                       onChange={(e) => set('marginPercent', e.target.value)}
-                      placeholder={data.repeatClient ? '15' : '25'}
+                      placeholder="25"
                       className={fieldCls('marginPercent')}
                     />
                   </div>
@@ -1851,11 +1851,6 @@ export function Forms() {
                     {data.repeatClient && !String(data.repeatDiscountPercent || '').trim() ? (
                       <p className="mt-1 text-[11.5px] font-semibold text-[#E22A12]">Enter discount %</p>
                     ) : null}
-                    {prefilledKeys.has('discountFromLeadNotes') && String(data.repeatDiscountPercent || '').trim() ? (
-                      <p className="mt-1 text-[11.5px] font-semibold text-blue-800">
-                        Auto-applied {data.repeatDiscountPercent}% from lead notes
-                      </p>
-                    ) : null}
                   </div>
                   <div>
                     <label className={fieldLabelCls}>Client Discount % (If applicable)</label>
@@ -1872,11 +1867,6 @@ export function Forms() {
                     />
                     {data.applyClientDiscount && !String(data.discountPercent || '').trim() ? (
                       <p className="mt-1 text-[11.5px] font-semibold text-[#E22A12]">Enter discount %</p>
-                    ) : null}
-                    {prefilledKeys.has('discountFromLeadNotes') && String(data.discountPercent || '').trim() ? (
-                      <p className="mt-1 text-[11.5px] font-semibold text-blue-800">
-                        Auto-applied {data.discountPercent}% from lead notes
-                      </p>
                     ) : null}
                   </div>
                   <div>
@@ -1900,7 +1890,7 @@ export function Forms() {
                   </div>
                 </div>
                 <p className="mb-7 text-[11.5px] text-gray-400">
-                  Blank margin uses Minimum target margin matrix (event × month), then repeat client 15% / new client 25%. A client discount does not change that baseline.
+                  Blank margin uses Minimum target margin matrix (event × month), then 25%. Repeat clients keep that same starting margin. A client discount does not change that baseline.
                 </p>
 
                 <div className="mb-4 overflow-hidden rounded-[10px] border border-[#e3e6e4]">

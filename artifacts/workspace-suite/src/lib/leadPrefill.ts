@@ -12,7 +12,7 @@ import {
   tablesForVessel,
 } from '@/lib/quoteBuilderCatalog';
 import { lookupMinMargin } from '@/lib/costMotherLookup';
-import { REPEAT_CLIENT_MARGIN, NEW_CLIENT_MARGIN } from '@/lib/quoteFinance';
+import { NEW_CLIENT_MARGIN } from '@/lib/quoteFinance';
 import type { QuoteLead } from '@/lib/quoteLeadStore';
 import { parseGuestCountDetailed } from '@/lib/parseGuestCount';
 import { resolveProposalPack } from '@/lib/proposalPrefill';
@@ -493,14 +493,12 @@ function inferCommissionPercent(agentReferral: boolean, notes: string): string {
 }
 
 function inferMarginPercent(
-  repeatClient: boolean,
   eventType: string,
   eventDate: string,
   market: string | undefined,
   notes: string,
 ): string {
   if (/\bSAME\s+MARGIN\s+AS\s+V/i.test(notes)) return '';
-  if (repeatClient) return String(REPEAT_CLIENT_MARGIN * 100);
   const min = lookupMinMargin(eventType, eventDate, market);
   if (min != null) return String(Math.round(min * 1000) / 10);
   return String(NEW_CLIENT_MARGIN * 100);
@@ -570,7 +568,7 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
   const source = matchSourceType(lead.source, sourceTypes);
   const repeatClient = isRepeatYes(lead.repeatClient) || isRepeatClientSource(lead.source);
   const agentReferral = inferAgentReferral(lead, notes);
-  const marginPercent = inferMarginPercent(repeatClient, eventType, eventDate, lead.market, notes);
+  const marginPercent = inferMarginPercent(eventType, eventDate, lead.market, notes);
   const commissionPercent = inferCommissionPercent(agentReferral, notes);
   const menuType = parseMenusFromNotes(notes, quoteVersion);
   const keyItems = parseKeyItemsFromNotes(notes, quoteVersion);
@@ -660,13 +658,6 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
     repName: lead.assignedRep || lead.preparedBy || '',
   });
 
-  const writtenDiscount =
-    noteFinance.discountPercent != null && noteFinance.discountPercent > 0
-      ? String(noteFinance.discountPercent)
-      : sheetTargets?.discountPercent != null && sheetTargets.discountPercent > 0
-        ? String(sheetTargets.discountPercent)
-        : '';
-
   const data = {
     ...init,
     source: source || init.source,
@@ -684,10 +675,10 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
     returnTime: schedule.returnTime,
     menuType,
     marginPercent,
-    repeatDiscountPercent: repeatClient ? writtenDiscount : '',
-    applyRepeatDiscount: repeatClient && writtenDiscount !== '',
-    discountPercent: repeatClient ? '' : writtenDiscount,
-    applyClientDiscount: !repeatClient && writtenDiscount !== '',
+    repeatDiscountPercent: '',
+    applyRepeatDiscount: false,
+    discountPercent: '',
+    applyClientDiscount: false,
     commissionPercent,
     selectedLineIds,
     bespokeLines,
@@ -732,16 +723,6 @@ export function buildLeadPrefill<T extends Record<string, unknown>>(
   }
   if (menuType.length) prefilledKeys.add('menuType');
   if (marginPercent) prefilledKeys.add('marginPercent');
-  const discountFromNotes = noteFinance.discountPercent != null && noteFinance.discountPercent > 0;
-  if (repeatClient && writtenDiscount) {
-    prefilledKeys.add('repeatDiscountPercent');
-    prefilledKeys.add('applyRepeatDiscount');
-    if (discountFromNotes) prefilledKeys.add('discountFromLeadNotes');
-  } else if (writtenDiscount) {
-    prefilledKeys.add('discountPercent');
-    prefilledKeys.add('applyClientDiscount');
-    if (discountFromNotes) prefilledKeys.add('discountFromLeadNotes');
-  }
   if (commissionPercent !== '0' || agentReferral) prefilledKeys.add('commissionPercent');
   if (agentReferral && commissionPercentFromNotes(notes) != null) prefilledKeys.add('commissionFromLeadNotes');
   if (String(lead.bestTimeToCall || '').trim()) prefilledKeys.add('bestTimeToCall');

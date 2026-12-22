@@ -134,7 +134,8 @@ function financeHours_(quote) {
   var finish = financeClock_(quote.disembarkation);
   if (finish == null) finish = financeClock_(quote.returnTime);
   if (start == null || finish == null || finish <= start) return 0;
-  return Math.round(((finish - start) / 60) * 100) / 100;
+  var actual = Math.round(((finish - start) / 60) * 100) / 100;
+  return Math.max(actual, 4);
 }
 
 function financeClock_(value) {

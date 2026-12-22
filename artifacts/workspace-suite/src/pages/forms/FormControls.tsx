@@ -75,7 +75,7 @@ export function FluidFillCircle({
 
 /**
  * Base Cost (Quote Sheet SoT via quoteFinance.ts) then flows through:
- * + Contingency (2.25%), then Margin (repeat 15% / new 25% or event minimum),
+ * + Contingency (2.25%), then Margin (25% or event minimum),
  * then VAT (20%). See lib/quoteFinance.ts.
  */
 /* financial helpers imported from @/lib/quoteFinance */

@@ -1,8 +1,10 @@
 /**
  * Quote finance — locked to Meera's email rules (16 Dec 2026), not the raw sheet cell.
  *
- * Hours: departure → disembarkation. Embarkation is not billed. No 4-hour floor.
- * YES line = Cost Mother rate × multiplier on those real hours:
+ * Hours: departure → disembarkation. Embarkation is not billed.
+ * Financial multipliers use billable hours = max(actual hours, 4).
+ * Proposal/PDF itinerary text still shows the actual event duration.
+ * YES line = Cost Mother rate × multiplier on those billable hours:
  *   vessel / BG music / contingency staff / additional chefs / videographer / security → × hours
  *   menus / cutlery / prosecco / wifi / dessert treat table / wine tasting → × guests
  *   unlimited drinks (incl. prosecco) → × guests × hours
@@ -49,7 +51,6 @@ import { formatPhoneDisplay, staffPhoneSlots } from '@/lib/phoneFormat';
 
 /** Section 11 default is billed hours + STAFF_HOURS_BUFFER. Event Manager uses its own staffBuffer. */
 export { CONTINGENCY_RATE, MIN_BILLABLE_HOURS, STAFF_HOURS_BUFFER, VAT_RATE };
-export const REPEAT_CLIENT_MARGIN = 0.15;
 export const NEW_CLIENT_MARGIN = 0.25;
 
 /** @deprecated Prefer Cost Mother line catalogue — kept for PDF upgrade ids. */
@@ -163,6 +164,12 @@ export function eventHours(
   return itineraryHours(data);
 }
 
+/** Pricing hours: a timed event shorter than 4 hours is billed as 4. Unreadable clocks stay 0. */
+export function billableHours(actualHours: number): number {
+  if (!(actualHours > 0)) return 0;
+  return Math.max(actualHours, MIN_BILLABLE_HOURS);
+}
+
 export function money(n: number): number {
   if (!Number.isFinite(n)) return 0;
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -225,7 +232,7 @@ export function calcSectionLines(data: QuoteFormInput): {
   subtotalBeforeContingency: number;
 } {
   const notes: string[] = [];
-  const hours = eventHours(data);
+  const hours = billableHours(eventHours(data));
   const guests = parseFloat(data.guestCount) || 0;
   const tables = parseFloat(data.noOfTables || '') || 0;
   const vesselUi = data.vesselType[0] || '';
@@ -394,7 +401,6 @@ export function marginRateFor(data: QuoteFormInput): number {
   }
   const fromMatrix = lookupMinMargin(data.eventType, data.eventDate);
   if (fromMatrix != null) return fromMatrix;
-  if (data.repeatClient) return REPEAT_CLIENT_MARGIN;
   const et = (data.eventType || '').toLowerCase();
   if (et.includes('transfer')) return 0.1;
   if (et.includes('meeting')) return 0.12;

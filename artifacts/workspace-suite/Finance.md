@@ -8,7 +8,7 @@ The source is Meera Raikundalia’s email history, with the 16 December 2026 rep
 
 - Duration is departure to disembarkation.
 - Embarkation is 15 minutes before departure and is not part of the duration. 18:45 embark, 19:00 depart, 23:00 finish is 4 hours.
-- A shorter timed event is billed for those hours. There is no 4-hour minimum.
+- A timed event shorter than 4 hours is billed as 4 hours on vessel hire, staff hours, and other hourly lines. Proposal and PDF itinerary text still show the actual event duration.
 - A clock that cannot be read, or a finish that is not after the start, bills 0 hours.
 
 ## Line totals
@@ -17,13 +17,13 @@ Each ticked line is its Cost Mother rate times:
 
 | Lines | Multiplier |
 | --- | --- |
-| Vessel hire, background music, contingency staff, additional chefs, videographer, security | hours |
+| Vessel hire, background music, contingency staff, additional chefs, videographer, security | billable hours |
 | Menus, cutlery, prosecco, disposable tableware, onboard wifi, dessert treat table, wine tasting | guests |
-| Unlimited drinks, including with prosecco | guests × hours |
+| Unlimited drinks, including with prosecco | guests × billable hours |
 | Event decor and table linen | tables |
 | Delivery, own food, set fees, admin | 1 |
-| Event manager | hours + 4 |
-| Event coordinator, chefs, catering assistants | hours + 3 |
+| Event manager | billable hours + 4 |
+| Event coordinator, chefs, catering assistants | billable hours + 3 |
 
 Videographer and security are hours, not hours + 3. The dessert treat table and wine tasting are guests, not hours.
 
@@ -40,7 +40,7 @@ Round the margin, the pre-VAT client total, VAT and the grand total to the neare
 5. Agent commission = nearest pound of that same pre-VAT price × the commission percent. Take it off profit only. The client’s price does not change. When the agent switch is on and the box is empty, the percent is 10%.
 6. VAT = nearest pound of the pre-VAT price × 20%. Grand total = pre-VAT price + VAT.
 
-A switch that is off ignores a leftover percent. The repeat-client switch only changes the starting margin to 15% (a new client starts at 25%) and unlocks the repeat-discount box. It does not invent a percent. A percent written in the lead notes is filled in and marked as auto-applied. The box stays editable.
+A switch that is off ignores a leftover percent. The repeat-client switch unlocks the repeat-discount box. It does not change the starting margin: a blank margin still uses the event minimum, then 25%. It does not invent a percent. Discount percents from lead notes stay blank so the salesperson can type them. The box stays editable.
 
 Worked figures:
 

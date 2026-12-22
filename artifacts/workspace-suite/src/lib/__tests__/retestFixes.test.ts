@@ -204,7 +204,7 @@ describe('lead periods', () => {
     expect(data.groupBracket).toBe('Standard');
   });
 
-  it('copies a written discount percent and leaves the box blank when none is written', () => {
+  it('leaves discount percents blank even when the lead notes name a percent', () => {
     const written = buildLeadPrefill(
       {
         name: 'Amy Jones',
@@ -218,12 +218,29 @@ describe('lead periods', () => {
       [],
       { skipGoldPlaybook: true },
     );
-    expect((written.data as { repeatDiscountPercent?: string }).repeatDiscountPercent).toBe('5');
-    expect((written.data as { applyRepeatDiscount?: boolean }).applyRepeatDiscount).toBe(true);
+    expect((written.data as { repeatDiscountPercent?: string }).repeatDiscountPercent).toBe('');
+    expect((written.data as { applyRepeatDiscount?: boolean }).applyRepeatDiscount).toBe(false);
     expect((written.data as { discountPercent?: string }).discountPercent).toBe('');
+    expect((written.data as { applyClientDiscount?: boolean }).applyClientDiscount).toBe(false);
     expect((written.data as { repeatClient?: boolean }).repeatClient).toBe(true);
-    expect(written.prefilledKeys.has('repeatDiscountPercent')).toBe(true);
-    expect(written.prefilledKeys.has('discountFromLeadNotes')).toBe(true);
+    const newClient = buildLeadPrefill(
+      {
+        name: 'Amy Jones',
+        referenceNumber: 'WE.90002',
+        eventType: 'Social Gathering',
+        fullEventDate: '2027-01-27',
+        repeatClient: 'No',
+        progressNotes: 'Repeat client. 5% discount agreed.',
+      } as QuoteLead,
+      { eventDate: '', vesselType: [], guestCount: '' },
+      [],
+      { skipGoldPlaybook: true },
+    );
+    expect((written.data as { marginPercent?: string }).marginPercent).toBe(
+      (newClient.data as { marginPercent?: string }).marginPercent,
+    );
+    expect(written.prefilledKeys.has('repeatDiscountPercent')).toBe(false);
+    expect(written.prefilledKeys.has('discountFromLeadNotes')).toBe(false);
 
     const blank = buildLeadPrefill(
       {
@@ -245,7 +262,7 @@ describe('lead periods', () => {
     expect(blank.prefilledKeys.has('discountFromLeadNotes')).toBe(false);
   });
 
-  it('turns on a written discount for a new client without marking them repeat', () => {
+  it('leaves a new-client discount blank when the notes name a percent', () => {
     const written = buildLeadPrefill(
       {
         name: 'New Client',
@@ -260,26 +277,7 @@ describe('lead periods', () => {
       { skipGoldPlaybook: true },
     );
     expect((written.data as { repeatClient?: boolean }).repeatClient).toBe(false);
-    expect((written.data as { applyClientDiscount?: boolean }).applyClientDiscount).toBe(true);
-    expect((written.data as { discountPercent?: string }).discountPercent).toBe('5');
-  });
-
-  it('reads discount wording the sheet uses besides "5% discount"', () => {
-    for (const progressNotes of ['5% repeat discount', 'discount: 5', '5 percent discount']) {
-      const written = buildLeadPrefill(
-        {
-          name: 'Amy Jones',
-          referenceNumber: 'WE.90002',
-          eventType: 'Social Gathering',
-          fullEventDate: '2027-01-27',
-          repeatClient: 'Yes',
-          progressNotes,
-        } as QuoteLead,
-        { eventDate: '', vesselType: [], guestCount: '' },
-        [],
-        { skipGoldPlaybook: true },
-      );
-      expect((written.data as { repeatDiscountPercent?: string }).repeatDiscountPercent).toBe('5');
-    }
+    expect((written.data as { applyClientDiscount?: boolean }).applyClientDiscount).toBe(false);
+    expect((written.data as { discountPercent?: string }).discountPercent).toBe('');
   });
 });

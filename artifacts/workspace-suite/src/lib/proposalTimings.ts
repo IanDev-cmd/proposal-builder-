@@ -57,7 +57,7 @@ export function formatClockLabel(t?: string): string {
 /**
  * Billable event hours: departure → disembarkation.
  * Embarkation is 15 minutes before departure and is not part of the duration.
- * A timed event keeps its real length. There is no 4-hour billing floor.
+ * A timed event keeps its real length for itinerary text. Pricing floors short events at 4 hours in quoteFinance.
  * Unreadable or inverted clocks bill 0 hours rather than inventing a duration.
  */
 export function itineraryHours(opts: TimingFields): number {
