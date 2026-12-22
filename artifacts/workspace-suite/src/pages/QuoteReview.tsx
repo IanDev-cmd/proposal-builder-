@@ -35,11 +35,12 @@ export function QuoteReview() {
 
   useEffect(() => {
     let cancelled = false;
-    void hydrateSavedQuotesDb()
-      .then(async () => {
-        await requestWorkspaceSync('deep-link', { path: `/saved-quotes/${id}` });
-        return getSavedQuoteAsync(id);
+    void requestWorkspaceSync('deep-link', { path: `/saved-quotes/${id}` })
+      .catch(() => {
+        /* the review page can still open the local copy */
       })
+      .then(() => hydrateSavedQuotesDb())
+      .then(() => getSavedQuoteAsync(id))
       .then((row) => {
         if (!cancelled) {
           setQuote(row);

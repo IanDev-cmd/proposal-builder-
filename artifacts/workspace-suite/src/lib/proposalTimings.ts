@@ -73,14 +73,18 @@ export function buildItineraryProposalBlock(opts: TimingFields): {
 } {
   const hours = itineraryHours(opts);
   const hourLabel = Number.isInteger(hours) ? String(hours) : String(hours);
+  const items = [
+    `Embark will begin at ${fmtHrs(opts.embarkation)}`,
+    `Boat departs at ${fmtHrs(opts.departure)}`,
+    `Returns to pier at ${fmtHrs(opts.returnTime)}`,
+    `Disembark completes at ${fmtHrs(opts.disembarkation)}`,
+  ];
+  if (hours > 0 && hours < 4) {
+    items.push('Private venue hire and billable line items are priced on a 4-hour minimum.');
+  }
   return {
     heading: `${hourLabel} hours private venue hire – timings can be amended upon request - current itinerary is as follows;`,
-    items: [
-      `Embark will begin at ${fmtHrs(opts.embarkation)}`,
-      `Boat departs at ${fmtHrs(opts.departure)}`,
-      `Returns to pier at ${fmtHrs(opts.returnTime)}`,
-      `Disembark completes at ${fmtHrs(opts.disembarkation)}`,
-    ],
+    items,
   };
 }
 
