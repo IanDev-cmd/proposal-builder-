@@ -276,6 +276,64 @@ describe('quoteFinance formulas', () => {
     expect(fin.updatedProfit).toBe(100);
   });
 
+  it('does not drop the starting margin to 15% when repeatClient is true', () => {
+    const sample = form({
+      repeatClient: true,
+      marginPercent: '',
+      eventType: '',
+      eventDate: '',
+      selectedLineIds: [],
+      totalCost: '10000',
+      baseCostAuto: false,
+    });
+    expect(marginRateFor(sample)).toBe(0.25);
+    const fin = calcFinancials(sample);
+    expect(fin.margin).toBe(0.25);
+    expect(fin.marginAmount).toBe(pound(fin.baseCost * 0.25));
+  });
+
+  it('keeps a typed margin when the repeat-client switch is on', () => {
+    expect(
+      marginRateFor(
+        form({
+          repeatClient: true,
+          marginPercent: '20',
+          eventType: '',
+          eventDate: '',
+        }),
+      ),
+    ).toBe(0.2);
+  });
+
+  it('falls back to 25% when a flexible date has no month for the matrix', () => {
+    expect(
+      marginRateFor(
+        form({
+          repeatClient: true,
+          marginPercent: '',
+          eventType: 'Christmas Event',
+          eventDate: '',
+          dateFlexible: true,
+        }),
+      ),
+    ).toBe(0.25);
+  });
+
+  it('enforces 4-hour minimum billing on 2-hour events', () => {
+    const section = calcSectionLines(
+      form({
+        departure: '12:00',
+        returnTime: '14:00',
+        disembarkation: '14:00',
+        selectedLineIds: ['vessel_vessel_venue_hire', 'staff_event_coordinator_in_house_member_of_team'],
+      }),
+    );
+    const vesselLine = section.lines.find((line) => line.section === 'vessel');
+    const coordinator = section.lines.find((line) => line.id === 'staff_event_coordinator_in_house_member_of_team');
+    expect(vesselLine?.multiplier).toBe(4);
+    expect(coordinator?.multiplier).toBe(4 + STAFF_HOURS_BUFFER);
+  });
+
   it('keeps line money at 2 decimal places and rounds client pounds half away from zero via Math.round', () => {
     expect(money(10.005)).toBe(10.01);
     expect(money(10.004)).toBe(10);

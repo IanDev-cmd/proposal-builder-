@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildLeadPrefill } from '@/lib/leadPrefill';
+import { parseProgressNotesFinance } from '@/lib/progressNotesFinance';
 import { lookupUnitRate, setLiveCostMotherRates } from '@/lib/costMotherLookup';
 import { buildStargtmPayload, calcFinancials, type QuoteFormInput } from '@/lib/quoteFinance';
 import { savedGuestLabel } from '@/lib/costSheet';
@@ -42,6 +43,13 @@ describe('2026 cost snapshot', () => {
     }
     const snapshot = readFileSync(join(libDir, 'costMotherRates.generated.json'), 'utf8');
     expect(snapshot).toContain('WEOTT - Client Data and Quote Sheet.xlsx');
+  });
+});
+
+describe('Nexus Update Review Verification', () => {
+  it('does not auto-prefill discountPercent from progress notes', () => {
+    const hints = parseProgressNotesFinance('Client requested 10% discount for repeat booking');
+    expect(hints.discountPercent).toBeUndefined();
   });
 });
 

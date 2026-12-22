@@ -100,9 +100,12 @@ export function SavedQuotes() {
 
   useEffect(() => {
     let cancelled = false;
-    void hydrateSavedQuotesDb()
+    void requestWorkspaceSync('route', { path: '/saved-quotes' })
+      .catch(() => {
+        /* local cache still opens if the shared workspace is offline */
+      })
+      .then(() => hydrateSavedQuotesDb())
       .then(async () => {
-        await requestWorkspaceSync('route', { path: '/saved-quotes' });
         const snaps = await listOpsQuotes();
         if (!cancelled) {
           setQuotes(listSavedQuotes());

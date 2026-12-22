@@ -25,7 +25,6 @@ export const PROGRESS_NOTE_FINANCE_RULES = {
   weottCost: ['WEOTT cost £X', 'total to WEOTT £X', 'R184 £X'],
   packageCost: ['£X ex vat', 'package £X', 'rough cost of £X ex vat'],
   marginPercent: ['25% margin', 'margin 20', 'SAME MARGIN AS V1'],
-  discountPercent: ['discount 10%', '10% discount', '5% repeat discount', 'discount: 5', '5 percent discount'],
   barTab: ['£1500 bar tab', '1500 bar tab', 'prepaid tab'],
   noCommission: ['NO COMMISSION', 'no commission'],
 } as const;
@@ -37,7 +36,6 @@ export type ProgressNotesFinanceHints = {
   weottCost?: number;
   packageCost?: number;
   marginPercent?: number;
-  discountPercent?: number;
   bespokeLabel?: string;
   bespokeAmount?: number;
   matchedRules: string[];
@@ -172,15 +170,6 @@ export function parseProgressNotesFinance(
   if (marginM) {
     out.marginPercent = parseFloat(marginM[1]);
     matchedRules.push('marginPercent');
-  }
-
-  const discM =
-    text.match(/\b(\d{1,2}(?:\.\d)?)\s*%\s*(?:repeat\s+)?discount\b/i) ||
-    text.match(/\b(\d{1,2}(?:\.\d)?)\s*percent\s+(?:repeat\s+)?discount\b/i) ||
-    text.match(/\bdiscount\s*[:=]?\s*(\d{1,2}(?:\.\d)?)\s*%?/i);
-  if (discM) {
-    out.discountPercent = parseFloat(discM[1]);
-    matchedRules.push('discountPercent');
   }
 
   const barM =
@@ -348,7 +337,6 @@ export function resolveSheetFinancialTargets(
     merged.packageCost = notes.packageCost;
   }
   if (notes.marginPercent != null && merged.marginPercent == null) merged.marginPercent = notes.marginPercent;
-  if (notes.discountPercent != null) merged.discountPercent = notes.discountPercent;
   if (notes.weeklyPeriod && !merged.weeklyPeriod) merged.weeklyPeriod = notes.weeklyPeriod;
   if (notes.dayPeriod && !merged.dayPeriod) merged.dayPeriod = notes.dayPeriod;
   if (notes.groupBracket && !merged.groupBracket) merged.groupBracket = notes.groupBracket;

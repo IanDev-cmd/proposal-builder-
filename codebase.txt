@@ -1,11 +1,19 @@
 FULL CODEBASE DUMP — IanDev-cmd/proposal-builder-
 Workspace: /agent/repos/proposal-builder-
+<<<<<<< HEAD
 Branch: refactor-new
+=======
+Branch: main
+>>>>>>> main
 Scope: SPA artifacts/workspace-suite, Flask engine artifacts/pdf-engine, render.yaml, and other project source/config.
 Excluded: node_modules, .git, build output, binary assets, fonts, PDFs, images, prior dumps, and secret values.
 Note: a hardcoded team PIN that appears in tests/manual was replaced with [REDACTED_TEAM_PIN].
 Included files: 215
+<<<<<<< HEAD
 Skipped files: 102
+=======
+Skipped files: 103
+>>>>>>> main
 
 INCLUDED FILE INDEX
 -------------------
@@ -69,6 +77,10 @@ artifacts/workspace-suite/QUOTE_BUILDER_ACCURACY.md
 artifacts/workspace-suite/components.json
 artifacts/workspace-suite/index.html
 artifacts/workspace-suite/package.json
+<<<<<<< HEAD
+=======
+artifacts/workspace-suite/public/favicon.svg
+>>>>>>> main
 artifacts/workspace-suite/public/pages/download.html
 artifacts/workspace-suite/public/pages/health.html
 artifacts/workspace-suite/public/pages/manual.html
@@ -218,7 +230,10 @@ exports/nexus-catalog/__tests__/nexusCatalog.test.ts
 exports/nexus-catalog/catalogueTaxonomy.json
 exports/proposal-testing-scenario/fixtures/gold-yes-lines.json
 package.json
+<<<<<<< HEAD
 pnpm-lock.yaml
+=======
+>>>>>>> main
 pnpm-workspace.yaml
 render.yaml
 scripts/build-catalogue-taxonomy.mjs
@@ -325,10 +340,18 @@ artifacts/workspace-suite/public/doc-pages/page_15.png  [binary/asset (.png)]
 artifacts/workspace-suite/public/doc-pages/page_16.png  [binary/asset (.png)]
 artifacts/workspace-suite/public/doc-pages/page_17.png  [binary/asset (.png)]
 artifacts/workspace-suite/public/doc-pages/page_18.png  [binary/asset (.png)]
+<<<<<<< HEAD
 artifacts/workspace-suite/public/favicon.svg  [binary/asset (.svg)]
 artifacts/workspace-suite/src/assets/avatars/katherine-bulaon.png  [binary/asset (.png)]
 artifacts/workspace-suite/src/assets/company/west-end-on-the-thames.png  [binary/asset (.png)]
 installer/WEOTT-Quote-Builder-Setup.exe  [binary/asset (.exe)]
+=======
+artifacts/workspace-suite/src/assets/avatars/katherine-bulaon.png  [binary/asset (.png)]
+artifacts/workspace-suite/src/assets/company/west-end-on-the-thames.png  [binary/asset (.png)]
+codebase.txt  [prior dump / generated snapshot]
+installer/WEOTT-Quote-Builder-Setup.exe  [binary/asset (.exe)]
+pnpm-lock.yaml  [prior dump / generated snapshot]
+>>>>>>> main
 
 ================================================================================
 FILE: .cursor/rules/weott-single-repo.mdc
@@ -10672,6 +10695,17 @@ FILE: artifacts/workspace-suite/package.json
 }
 
 ================================================================================
+<<<<<<< HEAD
+=======
+FILE: artifacts/workspace-suite/public/favicon.svg
+================================================================================
+
+<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="180" height="180" rx="36" fill="#FF3C00"/>
+</svg>
+
+================================================================================
+>>>>>>> main
 FILE: artifacts/workspace-suite/public/pages/download.html
 ================================================================================
 
@@ -18211,6 +18245,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildLeadPrefill } from '@/lib/leadPrefill';
+<<<<<<< HEAD
+=======
+import { parseProgressNotesFinance } from '@/lib/progressNotesFinance';
+>>>>>>> main
 import { lookupUnitRate, setLiveCostMotherRates } from '@/lib/costMotherLookup';
 import { buildStargtmPayload, calcFinancials, type QuoteFormInput } from '@/lib/quoteFinance';
 import { savedGuestLabel } from '@/lib/costSheet';
@@ -18253,6 +18291,16 @@ describe('2026 cost snapshot', () => {
   });
 });
 
+<<<<<<< HEAD
+=======
+describe('Nexus Update Review Verification', () => {
+  it('does not auto-prefill discountPercent from progress notes', () => {
+    const hints = parseProgressNotesFinance('Client requested 10% discount for repeat booking');
+    expect(hints.discountPercent).toBeUndefined();
+  });
+});
+
+>>>>>>> main
 describe('lead notes money tags', () => {
   it('marks a discount and a commission that were written in the notes', () => {
     const written = buildLeadPrefill(
@@ -18660,6 +18708,67 @@ describe('quoteFinance formulas', () => {
     expect(fin.updatedProfit).toBe(100);
   });
 
+<<<<<<< HEAD
+=======
+  it('does not drop the starting margin to 15% when repeatClient is true', () => {
+    const sample = form({
+      repeatClient: true,
+      marginPercent: '',
+      eventType: '',
+      eventDate: '',
+      selectedLineIds: [],
+      totalCost: '10000',
+      baseCostAuto: false,
+    });
+    expect(marginRateFor(sample)).toBe(0.25);
+    const fin = calcFinancials(sample);
+    expect(fin.margin).toBe(0.25);
+    expect(fin.marginAmount).toBe(pound(fin.baseCost * 0.25));
+  });
+
+  it('keeps a typed margin when the repeat-client switch is on', () => {
+    expect(
+      marginRateFor(
+        form({
+          repeatClient: true,
+          marginPercent: '20',
+          eventType: '',
+          eventDate: '',
+        }),
+      ),
+    ).toBe(0.2);
+  });
+
+  it('falls back to 25% when a flexible date has no month for the matrix', () => {
+    expect(
+      marginRateFor(
+        form({
+          repeatClient: true,
+          marginPercent: '',
+          eventType: 'Christmas Event',
+          eventDate: '',
+          dateFlexible: true,
+        }),
+      ),
+    ).toBe(0.25);
+  });
+
+  it('enforces 4-hour minimum billing on 2-hour events', () => {
+    const section = calcSectionLines(
+      form({
+        departure: '12:00',
+        returnTime: '14:00',
+        disembarkation: '14:00',
+        selectedLineIds: ['vessel_vessel_venue_hire', 'staff_event_coordinator_in_house_member_of_team'],
+      }),
+    );
+    const vesselLine = section.lines.find((line) => line.section === 'vessel');
+    const coordinator = section.lines.find((line) => line.id === 'staff_event_coordinator_in_house_member_of_team');
+    expect(vesselLine?.multiplier).toBe(4);
+    expect(coordinator?.multiplier).toBe(4 + STAFF_HOURS_BUFFER);
+  });
+
+>>>>>>> main
   it('keeps line money at 2 decimal places and rounds client pounds half away from zero via Math.round', () => {
     expect(money(10.005)).toBe(10.01);
     expect(money(10.004)).toBe(10);
@@ -26458,7 +26567,10 @@ export const PROGRESS_NOTE_FINANCE_RULES = {
   weottCost: ['WEOTT cost £X', 'total to WEOTT £X', 'R184 £X'],
   packageCost: ['£X ex vat', 'package £X', 'rough cost of £X ex vat'],
   marginPercent: ['25% margin', 'margin 20', 'SAME MARGIN AS V1'],
+<<<<<<< HEAD
   discountPercent: ['discount 10%', '10% discount', '5% repeat discount', 'discount: 5', '5 percent discount'],
+=======
+>>>>>>> main
   barTab: ['£1500 bar tab', '1500 bar tab', 'prepaid tab'],
   noCommission: ['NO COMMISSION', 'no commission'],
 } as const;
@@ -26470,7 +26582,10 @@ export type ProgressNotesFinanceHints = {
   weottCost?: number;
   packageCost?: number;
   marginPercent?: number;
+<<<<<<< HEAD
   discountPercent?: number;
+=======
+>>>>>>> main
   bespokeLabel?: string;
   bespokeAmount?: number;
   matchedRules: string[];
@@ -26607,6 +26722,7 @@ export function parseProgressNotesFinance(
     matchedRules.push('marginPercent');
   }
 
+<<<<<<< HEAD
   const discM =
     text.match(/\b(\d{1,2}(?:\.\d)?)\s*%\s*(?:repeat\s+)?discount\b/i) ||
     text.match(/\b(\d{1,2}(?:\.\d)?)\s*percent\s+(?:repeat\s+)?discount\b/i) ||
@@ -26616,6 +26732,8 @@ export function parseProgressNotesFinance(
     matchedRules.push('discountPercent');
   }
 
+=======
+>>>>>>> main
   const barM =
     text.match(/(?:£|\b)(\d{1,3}(?:,\d{3})*|\d+)\s*bar\s*tab/i) ||
     text.match(/bar\s*tab[^£\d]{0,24}(?:£|\b)(\d{1,3}(?:,\d{3})*|\d+)/i);
@@ -26781,7 +26899,10 @@ export function resolveSheetFinancialTargets(
     merged.packageCost = notes.packageCost;
   }
   if (notes.marginPercent != null && merged.marginPercent == null) merged.marginPercent = notes.marginPercent;
+<<<<<<< HEAD
   if (notes.discountPercent != null) merged.discountPercent = notes.discountPercent;
+=======
+>>>>>>> main
   if (notes.weeklyPeriod && !merged.weeklyPeriod) merged.weeklyPeriod = notes.weeklyPeriod;
   if (notes.dayPeriod && !merged.dayPeriod) merged.dayPeriod = notes.dayPeriod;
   if (notes.groupBracket && !merged.groupBracket) merged.groupBracket = notes.groupBracket;
@@ -27956,6 +28077,7 @@ export function buildItineraryProposalBlock(opts: TimingFields): {
 } {
   const hours = itineraryHours(opts);
   const hourLabel = Number.isInteger(hours) ? String(hours) : String(hours);
+<<<<<<< HEAD
   return {
     heading: `${hourLabel} hours private venue hire – timings can be amended upon request - current itinerary is as follows;`,
     items: [
@@ -27964,6 +28086,20 @@ export function buildItineraryProposalBlock(opts: TimingFields): {
       `Returns to pier at ${fmtHrs(opts.returnTime)}`,
       `Disembark completes at ${fmtHrs(opts.disembarkation)}`,
     ],
+=======
+  const items = [
+    `Embark will begin at ${fmtHrs(opts.embarkation)}`,
+    `Boat departs at ${fmtHrs(opts.departure)}`,
+    `Returns to pier at ${fmtHrs(opts.returnTime)}`,
+    `Disembark completes at ${fmtHrs(opts.disembarkation)}`,
+  ];
+  if (hours > 0 && hours < 4) {
+    items.push('Private venue hire and billable line items are priced on a 4-hour minimum.');
+  }
+  return {
+    heading: `${hourLabel} hours private venue hire – timings can be amended upon request - current itinerary is as follows;`,
+    items,
+>>>>>>> main
   };
 }
 
@@ -31580,6 +31716,12 @@ export function quoteFormPatch(quote: SavedQuote): Record<string, unknown> {
   if (!data.eventType && quote.eventType) data.eventType = quote.eventType;
   if ((data.guestCount == null || data.guestCount === '') && quote.guestCount) data.guestCount = String(quote.guestCount);
   if (!data.eventDate && quote.eventDate) data.eventDate = quote.eventDate;
+<<<<<<< HEAD
+=======
+  if (Array.isArray(data.selectedLineIds)) {
+    data.selectedLineIds = data.selectedLineIds.map((id) => String(id)).filter(Boolean);
+  }
+>>>>>>> main
   return coerceApplyClientDiscount(data);
 }
 
@@ -31597,7 +31739,11 @@ export async function restoreSavedQuote(quote: SavedQuote, step?: number): Promi
   await saveQuoteDraft({
     leadKey: quoteDraftKey(quote.leadKey, version),
     step: openAt,
+<<<<<<< HEAD
     data: quote.data,
+=======
+    data: quoteFormPatch(quote),
+>>>>>>> main
     leadName: quote.leadName,
     referenceNumber: quote.referenceNumber,
   });
@@ -39398,11 +39544,20 @@ export function QuoteReview() {
 
   useEffect(() => {
     let cancelled = false;
+<<<<<<< HEAD
     void hydrateSavedQuotesDb()
       .then(async () => {
         await requestWorkspaceSync('deep-link', { path: `/saved-quotes/${id}` });
         return getSavedQuoteAsync(id);
       })
+=======
+    void requestWorkspaceSync('deep-link', { path: `/saved-quotes/${id}` })
+      .catch(() => {
+        /* the review page can still open the local copy */
+      })
+      .then(() => hydrateSavedQuotesDb())
+      .then(() => getSavedQuoteAsync(id))
+>>>>>>> main
       .then((row) => {
         if (!cancelled) {
           setQuote(row);
@@ -39776,9 +39931,18 @@ export function SavedQuotes() {
 
   useEffect(() => {
     let cancelled = false;
+<<<<<<< HEAD
     void hydrateSavedQuotesDb()
       .then(async () => {
         await requestWorkspaceSync('route', { path: '/saved-quotes' });
+=======
+    void requestWorkspaceSync('route', { path: '/saved-quotes' })
+      .catch(() => {
+        /* local cache still opens if the shared workspace is offline */
+      })
+      .then(() => hydrateSavedQuotesDb())
+      .then(async () => {
+>>>>>>> main
         const snaps = await listOpsQuotes();
         if (!cancelled) {
           setQuotes(listSavedQuotes());
@@ -45671,6 +45835,7 @@ FILE: package.json
 }
 
 ================================================================================
+<<<<<<< HEAD
 FILE: pnpm-lock.yaml
 ================================================================================
 
@@ -48041,6 +48206,8 @@ snapshots:
   zod@3.25.76: {}
 
 ================================================================================
+=======
+>>>>>>> main
 FILE: pnpm-workspace.yaml
 ================================================================================
 

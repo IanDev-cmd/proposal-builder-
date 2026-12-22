@@ -75,6 +75,9 @@ export function quoteFormPatch(quote: SavedQuote): Record<string, unknown> {
   if (!data.eventType && quote.eventType) data.eventType = quote.eventType;
   if ((data.guestCount == null || data.guestCount === '') && quote.guestCount) data.guestCount = String(quote.guestCount);
   if (!data.eventDate && quote.eventDate) data.eventDate = quote.eventDate;
+  if (Array.isArray(data.selectedLineIds)) {
+    data.selectedLineIds = data.selectedLineIds.map((id) => String(id)).filter(Boolean);
+  }
   return coerceApplyClientDiscount(data);
 }
 
@@ -92,7 +95,7 @@ export async function restoreSavedQuote(quote: SavedQuote, step?: number): Promi
   await saveQuoteDraft({
     leadKey: quoteDraftKey(quote.leadKey, version),
     step: openAt,
-    data: quote.data,
+    data: quoteFormPatch(quote),
     leadName: quote.leadName,
     referenceNumber: quote.referenceNumber,
   });
